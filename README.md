@@ -61,7 +61,7 @@ Implemented local CLI commands:
 
 ## Requirements
 
-- Node.js 24+
+- Node.js 26+
 - Arista EOS devices reachable via eAPI over HTTPS
 - EOS 4.20 or later for existing read operations; `eos_ping`, `eos_traceroute` and `eos_packet_capture` are qualified on cEOS 4.34.3M
 - Inventory in one of the supported YAML formats

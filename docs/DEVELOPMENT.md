@@ -4,7 +4,7 @@ This guide is for contributors and for users who need to build `eos-mcp-server` 
 
 ## Requirements
 
-- Node.js 24+
+- Node.js 26+
 - npm
 
 ## Build from source

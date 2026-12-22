@@ -38,7 +38,7 @@ node dist/index.js print-server-info [--inventory path/to/inventory.yaml] [--jso
 
 ## Architecture
 
-This is a TypeScript ESM-only Node 20+ MCP server that exposes Arista EOS network devices over stdio via the Model Context Protocol. It uses the official `@modelcontextprotocol/sdk`, `zod` for schema validation, and `yaml` for inventory parsing.
+This is a TypeScript ESM-only Node 26+ MCP server that exposes Arista EOS network devices over stdio via the Model Context Protocol. It uses the official `@modelcontextprotocol/sdk`, `zod` for schema validation, and `yaml` for inventory parsing.
 
 ### Source Layout
 
