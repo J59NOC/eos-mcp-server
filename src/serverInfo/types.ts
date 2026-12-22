@@ -28,7 +28,7 @@ export interface ServerInfo {
   capabilities: {
     tool_prefix: "eos_";
     supported_inventory_schemas: string[];
-    output_modes: Array<"auto" | "json" | "text">;
+    output_modes: ("auto" | "json" | "text")[];
     eapi_version: EapiVersion;
     privileged_show_commands: PrivilegedShowCommand[];
   };

@@ -6,7 +6,7 @@ const eapiVersionSchema = z.union([z.literal(1), z.literal("latest")]);
 /** A subset of the built-in Privileged Show Commands: operators may narrow the list, never widen it (ADR 0011). */
 const privilegedShowCommandsSchema = z
   .array(z.enum(PRIVILEGED_SHOW_COMMANDS))
-  .refine((commands) => new Set(commands).size === commands.length, { message: "Duplicate privileged show commands are not allowed" });
+  .refine((commands) => new Set(commands).size === commands.length, { error: "Duplicate privileged show commands are not allowed" });
 
 export const serverConfigFileSchema = z
   .object({

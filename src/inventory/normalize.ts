@@ -5,11 +5,11 @@ import {
   CANONICAL_GROUP_KEYS,
   SIMPLIFIED_GROUP_KEYS,
   SIMPLIFIED_ROOT_KEYS,
-  isObject,
   readStringList,
   readVarsObject,
   validateSafeName
 } from "./internalUtils.js";
+import { isObject } from "../utils/value.js";
 
 export function detectSchemaKind(value: unknown): InventorySchemaKind {
   if (!isObject(value)) {
@@ -56,19 +56,19 @@ function normalizeSimplifiedInventory(value: unknown, context: ValidationContext
     }
   }
 
-  if (value.version !== undefined && value.version !== 1) {
+  if (value["version"] !== undefined && value["version"] !== 1) {
     context.errors.push({
       code: "inventory_version_invalid",
-      message: `Unsupported simplified inventory version: ${String(value.version)}`,
+      message: `Unsupported simplified inventory version: ${JSON.stringify(value["version"])}`,
       path: "version"
     });
   }
 
-  const globalVars = readVarsObject(value.vars, context, "vars");
+  const globalVars = readVarsObject(value["vars"], context, "vars");
   const hosts = new Map<string, InventoryVars>();
   const groups = new Map<string, NormalizedGroup>();
 
-  if (value.hosts !== undefined && !isObject(value.hosts)) {
+  if (value["hosts"] !== undefined && !isObject(value["hosts"])) {
     context.errors.push({
       code: "inventory_hosts_invalid",
       message: "Simplified inventory hosts must be a mapping/object",
@@ -76,8 +76,8 @@ function normalizeSimplifiedInventory(value: unknown, context: ValidationContext
     });
   }
 
-  if (isObject(value.hosts)) {
-    for (const [hostName, hostValue] of Object.entries(value.hosts)) {
+  if (isObject(value["hosts"])) {
+    for (const [hostName, hostValue] of Object.entries(value["hosts"])) {
       validateSafeName(hostName, "host", context, `hosts.${hostName}`);
 
       if (!isObject(hostValue)) {
@@ -93,7 +93,7 @@ function normalizeSimplifiedInventory(value: unknown, context: ValidationContext
     }
   }
 
-  if (value.groups !== undefined && !isObject(value.groups)) {
+  if (value["groups"] !== undefined && !isObject(value["groups"])) {
     context.errors.push({
       code: "inventory_groups_invalid",
       message: "Simplified inventory groups must be a mapping/object",
@@ -101,8 +101,8 @@ function normalizeSimplifiedInventory(value: unknown, context: ValidationContext
     });
   }
 
-  if (isObject(value.groups)) {
-    for (const [groupName, groupValue] of Object.entries(value.groups)) {
+  if (isObject(value["groups"])) {
+    for (const [groupName, groupValue] of Object.entries(value["groups"])) {
       validateSafeName(groupName, "group", context, `groups.${groupName}`);
 
       if (groupName === "all") {
@@ -143,9 +143,9 @@ function normalizeSimplifiedInventory(value: unknown, context: ValidationContext
 
       groups.set(groupName, {
         name: groupName,
-        vars: readVarsObject(groupValue.vars, context, `groups.${groupName}.vars`),
-        hosts: readStringList(groupValue.hosts, context, `groups.${groupName}.hosts`),
-        children: readStringList(groupValue.children, context, `groups.${groupName}.children`)
+        vars: readVarsObject(groupValue["vars"], context, `groups.${groupName}.vars`),
+        hosts: readStringList(groupValue["hosts"], context, `groups.${groupName}.hosts`),
+        children: readStringList(groupValue["children"], context, `groups.${groupName}.children`)
       });
     }
   }
@@ -159,7 +159,7 @@ function normalizeSimplifiedInventory(value: unknown, context: ValidationContext
 }
 
 function normalizeCanonicalInventory(value: unknown, context: ValidationContext): NormalizedInventory | null {
-  if (!isObject(value) || !isObject(value.all)) {
+  if (!isObject(value) || !isObject(value["all"])) {
     context.errors.push({
       code: "inventory_root_invalid",
       message: "Canonical inventory must contain an all mapping/object",
@@ -178,8 +178,8 @@ function normalizeCanonicalInventory(value: unknown, context: ValidationContext)
     }
   }
 
-  const allNode = value.all;
-  const globalVars = readVarsObject(allNode.vars, context, "all.vars");
+  const allNode = value["all"];
+  const globalVars = readVarsObject(allNode["vars"], context, "all.vars");
   const hosts = new Map<string, InventoryVars>();
   const groups = new Map<string, NormalizedGroup>();
 
@@ -225,11 +225,11 @@ function walkCanonicalGroup(
     }
   }
 
-  const vars = readVarsObject(node.vars, context, `${groupName}.vars`);
+  const vars = readVarsObject(node["vars"], context, `${groupName}.vars`);
   const hostNames: string[] = [];
   const childGroups: string[] = [];
 
-  if (node.hosts !== undefined && !isObject(node.hosts)) {
+  if (node["hosts"] !== undefined && !isObject(node["hosts"])) {
     context.errors.push({
       code: "inventory_hosts_invalid",
       message: `Canonical group ${groupName} hosts must be a mapping/object`,
@@ -237,8 +237,8 @@ function walkCanonicalGroup(
     });
   }
 
-  if (isObject(node.hosts)) {
-    for (const [hostName, hostNode] of Object.entries(node.hosts)) {
+  if (isObject(node["hosts"])) {
+    for (const [hostName, hostNode] of Object.entries(node["hosts"])) {
       validateSafeName(hostName, "host", context, `${groupName}.hosts.${hostName}`);
       hostNames.push(hostName);
 
@@ -263,7 +263,7 @@ function walkCanonicalGroup(
     }
   }
 
-  if (node.children !== undefined && !isObject(node.children)) {
+  if (node["children"] !== undefined && !isObject(node["children"])) {
     context.errors.push({
       code: "inventory_children_invalid",
       message: `Canonical group ${groupName} children must be a mapping/object`,
@@ -271,8 +271,8 @@ function walkCanonicalGroup(
     });
   }
 
-  if (isObject(node.children)) {
-    for (const [childGroupName, childNode] of Object.entries(node.children)) {
+  if (isObject(node["children"])) {
+    for (const [childGroupName, childNode] of Object.entries(node["children"])) {
       validateSafeName(childGroupName, "group", context, `${groupName}.children.${childGroupName}`);
       childGroups.push(childGroupName);
 

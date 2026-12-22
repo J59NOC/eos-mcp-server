@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadServerConfig } from "../src/config/loadConfig.js";
-import { AppError } from "../src/core/errors.js";
+import type { AppError } from "../src/core/errors.js";
 
 async function writeTempConfig(lines: string[]): Promise<string> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "eos-mcp-config-test-"));
@@ -63,7 +63,7 @@ describe("loadServerConfig", () => {
 
     const config = await loadServerConfig({ command: "serve", configPath });
 
-    expect(config.privilegedShowCommands).toEqual(["show event-monitor"]);
+    expect(config.privilegedShowCommands).toStrictEqual(["show event-monitor"]);
   });
 
   it("preserves an explicit empty privileged show command list", async () => {
@@ -71,7 +71,7 @@ describe("loadServerConfig", () => {
 
     const config = await loadServerConfig({ command: "serve", configPath });
 
-    expect(config.privilegedShowCommands).toEqual([]);
+    expect(config.privilegedShowCommands).toStrictEqual([]);
   });
 
   it("accepts a built-in privileged show command", async () => {
@@ -79,7 +79,7 @@ describe("loadServerConfig", () => {
 
     const config = await loadServerConfig({ command: "serve", configPath });
 
-    expect(config.privilegedShowCommands).toEqual(["show event-monitor"]);
+    expect(config.privilegedShowCommands).toStrictEqual(["show event-monitor"]);
   });
 
   it.each([

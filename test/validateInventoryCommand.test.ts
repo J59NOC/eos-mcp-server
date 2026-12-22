@@ -21,8 +21,8 @@ describe("buildValidateInventoryResult", () => {
       const result = await buildValidateInventoryResult(buildConfig({ inventoryPath }), { inventoryOnly: false });
 
       expect(result.ok).toBe(true);
-      expect(result.errors).toEqual([]);
-      expect(result.hosts).toEqual([expect.objectContaining({ inventory_hostname: "leaf1" })]);
+      expect(result.errors).toStrictEqual([]);
+      expect(result.hosts).toStrictEqual([expect.objectContaining({ inventory_hostname: "leaf1" })]);
       expect(result).not.toHaveProperty("model");
       expect(JSON.stringify(result)).not.toContain("secret");
       expect(readFile).toHaveBeenCalledExactlyOnceWith(inventoryPath, "utf8");
@@ -37,7 +37,7 @@ describe("buildValidateInventoryResult", () => {
     const result = await buildValidateInventoryResult(buildConfig({ inventoryPath }), { inventoryOnly: false });
 
     expect(result.ok).toBe(false);
-    expect(result.errors).toEqual(expect.arrayContaining([expect.objectContaining({ code: "inventory_hosts_invalid" })]));
+    expect(result.errors).toStrictEqual(expect.arrayContaining([expect.objectContaining({ code: "inventory_hosts_invalid" })]));
     expect(result.notes).toContain("Effective validation stopped before startup connection checks due to inventory errors.");
     expect(result).not.toHaveProperty("model");
   });
@@ -109,7 +109,7 @@ describe("buildValidateInventoryResult", () => {
 
     const result = await buildValidateInventoryResult(buildConfig({ inventoryPath }), { inventoryOnly: true });
 
-    expect(result.hosts).toEqual([
+    expect(result.hosts).toStrictEqual([
       expect.objectContaining({
         inventory_hostname: "leaf1", read_allowed: true, diagnostics_allowed: true, packet_capture_allowed: true
       }),

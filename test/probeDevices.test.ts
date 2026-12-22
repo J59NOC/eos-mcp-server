@@ -40,7 +40,7 @@ describe("probeDevices", () => {
 
     expect(result.target).toBe("leafs");
     expect(result.summary.success_count).toBe(2);
-    expect(result.results.map((entry) => entry.inventory_hostname)).toEqual(["leaf1", "leaf2"]);
+    expect(result.results.map((entry) => entry.inventory_hostname)).toStrictEqual(["leaf1", "leaf2"]);
     expect(runner.runShowCommands).toHaveBeenCalledTimes(2);
   });
 
@@ -159,7 +159,7 @@ describe("probeDevices", () => {
       "json",
       expect.objectContaining({ includeRawEntries: true })
     );
-    expect(result.results[0]?.command_results?.[0]?.raw_entry).toEqual(rawEntry);
+    expect(result.results[0]?.command_results?.[0]?.raw_entry).toStrictEqual(rawEntry);
   });
 
   it("rejects read-denied targets before device contact", async () => {

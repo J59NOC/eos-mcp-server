@@ -4,12 +4,8 @@ import { ZodError } from "zod";
 import type { CliOptions } from "../cli.js";
 import { AppError } from "../core/errors.js";
 import { resolvePathFromConfig, resolvePathFromCwd } from "../utils/path.js";
-import {
-  resolvedServerConfigSchema,
-  serverConfigFileSchema,
-  type ResolvedServerConfig,
-  type ServerConfigFile
-} from "./schema.js";
+import { resolvedServerConfigSchema, serverConfigFileSchema } from "./schema.js";
+import type { ResolvedServerConfig, ServerConfigFile } from "./schema.js";
 
 export async function loadServerConfig(options: CliOptions): Promise<ResolvedServerConfig> {
   let fileConfig: ServerConfigFile = {};
@@ -24,7 +20,7 @@ export async function loadServerConfig(options: CliOptions): Promise<ResolvedSer
       throw new AppError("config_invalid_yaml", `Invalid server config YAML: ${doc.errors.map((error) => error.message).join("; ")}`);
     }
 
-    const raw = doc.toJS();
+    const raw: unknown = doc.toJS();
     fileConfig = parseConfigSchema(() => serverConfigFileSchema.parse(raw), "config_schema_invalid");
   }
 

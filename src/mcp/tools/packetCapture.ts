@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { DiagnosticExecutor } from "../../diagnostics/executor.js";
 import { buildJsonToolResult } from "../toolResult.js";
+import type { JsonToolResult } from "../toolResult.js";
 import { strictInputObject } from "./strictInput.js";
 
 export const packetCaptureInputSchema = strictInputObject({
@@ -20,7 +21,7 @@ export async function buildPacketCaptureToolResult(
   args: z.infer<typeof packetCaptureInputSchema>,
   executor: DiagnosticExecutor,
   signal?: AbortSignal
-) {
+): Promise<JsonToolResult> {
   const payload = await executor.execute({
     target: args.target,
     request: {

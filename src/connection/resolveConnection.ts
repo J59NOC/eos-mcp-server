@@ -12,19 +12,19 @@ export function resolveEapiConnection(
   const effectiveVars = host.effectiveVars;
   const endpointHost = host.resolvedEndpoint;
   const port =
-    readPositiveInteger(effectiveVars.ansible_httpapi_port) ?? config.defaultConnection.ansibleHttpapiPort ?? 443;
+    readPositiveInteger(effectiveVars["ansible_httpapi_port"]) ?? config.defaultConnection.ansibleHttpapiPort ?? 443;
   const username =
-    readNonEmptyString(effectiveVars.mcp_user) ??
-    readNonEmptyString(effectiveVars.ansible_user) ??
+    readNonEmptyString(effectiveVars["mcp_user"]) ??
+    readNonEmptyString(effectiveVars["ansible_user"]) ??
     config.defaultConnection.ansibleUser;
 
   if (!username) {
     throw new AppError("connection_username_missing", `Missing effective username for host ${host.inventoryHostname}`);
   }
 
-  const hostPasswordSources: Array<{ kind: "env" | "literal"; value: string }> = [];
-  const passwordEnv = readNonEmptyString(effectiveVars.mcp_password_env);
-  const literalPassword = readNonEmptyString(effectiveVars.ansible_password);
+  const hostPasswordSources: { kind: "env" | "literal"; value: string }[] = [];
+  const passwordEnv = readNonEmptyString(effectiveVars["mcp_password_env"]);
+  const literalPassword = readNonEmptyString(effectiveVars["ansible_password"]);
   const defaultPasswordEnv = config.defaultConnection.mcpPasswordEnv;
 
   if (passwordEnv) {
@@ -52,8 +52,8 @@ export function resolveEapiConnection(
       : resolvePasswordFromEnv(config.secretEnvPrefixes, passwordSource.value, host.inventoryHostname);
 
   const validateCerts =
-    readBoolean(effectiveVars.mcp_validate_certs) ??
-    readBoolean(effectiveVars.ansible_httpapi_validate_certs) ??
+    readBoolean(effectiveVars["mcp_validate_certs"]) ??
+    readBoolean(effectiveVars["ansible_httpapi_validate_certs"]) ??
     config.defaultConnection.mcpValidateCerts ??
     true;
 
@@ -79,6 +79,7 @@ function resolvePasswordFromEnv(prefixes: string[], envName: string, hostName: s
     );
   }
 
+  // oxlint-disable-next-line node/no-process-env -- Device passwords are supplied only through the environment.
   const value = process.env[envName];
   if (!value) {
     throw new AppError("connection_password_env_missing", `Password env var ${envName} for host ${hostName} is not set`);

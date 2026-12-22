@@ -28,7 +28,7 @@ export function buildInventoryModel(
     const eligibility = evaluateHostEligibility(hostName, effectiveVars);
     context.errors.push(...eligibility.errors);
     const access = evaluateHostAccess(eligibility.eligible, effectiveVars);
-    const resolvedEndpoint = typeof effectiveVars.ansible_host === "string" ? effectiveVars.ansible_host : hostName;
+    const resolvedEndpoint = typeof effectiveVars["ansible_host"] === "string" ? effectiveVars["ansible_host"] : hostName;
 
     hostModels.set(hostName, {
       inventoryHostname: hostName,
@@ -39,7 +39,7 @@ export function buildInventoryModel(
       diagnosticsAllowed: access.diagnosticsAllowed,
       packetCaptureAllowed: access.packetCaptureAllowed,
       ineligibilityReasons: eligibility.ineligibilityReasons,
-      groupMemberships: [...lineageGroups].sort()
+      groupMemberships: [...lineageGroups].toSorted()
     });
   }
 
@@ -57,8 +57,8 @@ export function buildInventoryModel(
 
     groupModels.set(groupName, {
       name: groupName,
-      hosts: [...group.hosts].sort(),
-      children: [...group.children].sort(),
+      hosts: [...group.hosts].toSorted(),
+      children: [...group.children].toSorted(),
       resolvedHosts,
       eligibleHostCount,
       ineligibleHostCount,
@@ -66,20 +66,20 @@ export function buildInventoryModel(
     });
   }
 
-  const allResolvedHosts = [...inventory.hosts.keys()].sort();
+  const allResolvedHosts = [...inventory.hosts.keys()].toSorted();
   const allEligibleHostCount = allResolvedHosts.filter((hostName) => hostModels.get(hostName)?.eligible === true).length;
   groupModels.set("all", {
     name: "all",
     hosts: [],
-    children: [...inventory.groups.keys()].sort(),
+    children: [...inventory.groups.keys()].toSorted(),
     resolvedHosts: allResolvedHosts,
     eligibleHostCount: allEligibleHostCount,
     ineligibleHostCount: allResolvedHosts.length - allEligibleHostCount,
     actionable: allEligibleHostCount > 0
   });
 
-  const hosts = [...hostModels.values()].sort((left, right) => left.inventoryHostname.localeCompare(right.inventoryHostname));
-  const groups = [...groupModels.values()].sort((left, right) => left.name.localeCompare(right.name));
+  const hosts = [...hostModels.values()].toSorted((left, right) => left.inventoryHostname.localeCompare(right.inventoryHostname));
+  const groups = [...groupModels.values()].toSorted((left, right) => left.name.localeCompare(right.name));
 
   const summary: InventorySummary = {
     path: inventoryPath,

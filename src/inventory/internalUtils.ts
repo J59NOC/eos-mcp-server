@@ -70,16 +70,14 @@ export function validateSafeName(
   }
 }
 
-export { isObject };
-
 export function stableValueKey(value: unknown): string {
   if (Array.isArray(value)) {
-    return `[${value.map(stableValueKey).join(",")}]`;
+    return `[${value.map((entry) => stableValueKey(entry)).join(",")}]`;
   }
 
   if (isObject(value)) {
     return `{${Object.keys(value)
-      .sort()
+      .toSorted()
       .map((key) => `${JSON.stringify(key)}:${stableValueKey(value[key])}`)
       .join(",")}}`;
   }

@@ -11,8 +11,8 @@ async function executor(overallOperationTimeoutMs = 60_000) {
   const model = await loadInventoryModel(await writeTempInventory([
     "vars:", "  ansible_network_os: eos", "  ansible_user: admin", "  ansible_password: admin",
     "  mcp_validate_certs: false", "  mcp_diagnostics_allowed: true",
-    "hosts:", "  ping1:", `    ansible_host: ${process.env.EOS_PING_TEST_HOST ?? "172.20.20.11"}`,
-    "  ping2:", `    ansible_host: ${process.env.EOS_PING_TEST_HOST_2 ?? "172.20.20.12"}`,
+    "hosts:", "  ping1:", `    ansible_host: ${process.env["EOS_PING_TEST_HOST"] ?? "172.20.20.11"}`,
+    "  ping2:", `    ansible_host: ${process.env["EOS_PING_TEST_HOST_2"] ?? "172.20.20.12"}`,
     "groups:", "  switches:", "    hosts: [ping1, ping2]"
   ]));
   const config = buildConfig();
@@ -20,7 +20,7 @@ async function executor(overallOperationTimeoutMs = 60_000) {
   return new DiagnosticExecutor(model, config, new EapiDiagnosticRunner(config, new EapiClient()), buildEapiSlots(config));
 }
 
-describe.runIf(process.env.INTEGRATION === "1")("integration: bounded EOS ping (cEOS 4.34.3M)", () => {
+describe.runIf(process.env["INTEGRATION"] === "1")("integration: bounded EOS ping (cEOS 4.34.3M)", () => {
   it.each([
     { destination: "127.0.0.1", source: "127.0.0.1" },
     { destination: "::1", source: "::1" }
@@ -33,12 +33,12 @@ describe.runIf(process.env.INTEGRATION === "1")("integration: bounded EOS ping (
 
   it("fans out through the shared executor", async () => {
     const result = await (await executor()).execute({ target: "switches", request: { kind: "ping", destinations: ["127.0.0.1"], count: 1 } });
-    expect(result.summary).toEqual({ total_count: 2, success_count: 2, failed_count: 0 });
+    expect(result.summary).toStrictEqual({ total_count: 2, success_count: 2, failed_count: 0 });
     expect(result.results.every((device) => device.finding?.kind === "ping" && device.finding.reachability === "reachable")).toBe(true);
   }, 15_000);
 
   it("reports a silent destination as unreachable, not an execution failure", async () => {
-    const result = await (await executor()).execute({ target: "ping1", request: { kind: "ping", destinations: [process.env.EOS_PING_TEST_SILENT_HOST ?? "172.20.20.254"], vrf: "MGMT", count: 2 } });
+    const result = await (await executor()).execute({ target: "ping1", request: { kind: "ping", destinations: [process.env["EOS_PING_TEST_SILENT_HOST"] ?? "172.20.20.254"], vrf: "MGMT", count: 2 } });
     expect(result.results[0]).toMatchObject({ status: "success", finding: { reachability: "unreachable", packets_sent: 2, packets_received: 0, packet_loss_percent: 100, rtt_ms: null } });
   }, 15_000);
 

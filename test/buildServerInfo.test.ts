@@ -34,8 +34,8 @@ describe("buildServerInfo", () => {
     });
     const defaultInfo = buildServerInfo({ instanceId: "instance-1", startedAt: "2026-04-23T00:00:00.000Z", config: buildConfig() });
 
-    expect(info.capabilities.privileged_show_commands).toEqual([]);
-    expect(defaultInfo.capabilities.privileged_show_commands).toEqual(["show event-monitor"]);
+    expect(info.capabilities.privileged_show_commands).toStrictEqual([]);
+    expect(defaultInfo.capabilities.privileged_show_commands).toStrictEqual(["show event-monitor"]);
   });
 
   it("reports packet capture limits under limits.diagnostics", () => {

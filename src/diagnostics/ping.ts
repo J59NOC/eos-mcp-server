@@ -62,7 +62,9 @@ function buildPreparedPing(shared: Omit<PingExecutionRequest, "destination">, pr
   if (pingExecutionBoundMs(count, config.pingReplyTimeoutMs) > config.commandTimeoutMs) {
     throw new AppError("diagnostic_command_budget_exceeded", "Ping exceeds the configured device command budget");
   }
-  if (shared.vrf !== undefined) validateVrf(shared.vrf);
+  if (shared.vrf !== undefined) {
+    validateVrf(shared.vrf);
+  }
   return { ...shared, destination: prepared.destination, count, addressFamily: prepared.addressFamily, replyTimeoutSeconds: config.pingReplyTimeoutMs / 1000 };
 }
 
@@ -81,8 +83,15 @@ export function buildPingCommand(request: PreparedPing): string {
   ].join(" ");
 }
 
+function classifyReachability(sent: number, received: number): PingFinding["reachability"] {
+  if (received === 0) {
+    return "unreachable";
+  }
+  return received === sent ? "reachable" : "partial";
+}
+
 export function parsePingOutput(output: string, expectedCount: number): PingFinding {
-  const normalized = output.replace(/\r\n/g, "\n");
+  const normalized = output.replaceAll("\r\n", "\n");
   throwOnDestinationFailure(normalized, "ping6?: ");
   if (/^(?:ping6?:|%)/m.test(normalized)) {
     throw new AppError("diagnostic_command_failed", "EOS could not execute the requested ping");
@@ -110,7 +119,7 @@ export function parsePingOutput(output: string, expectedCount: number): PingFind
     const min = Number(timing[1]);
     const avg = Number(timing[2]);
     const max = Number(timing[3]);
-    if (received === 0 || ![min, avg, max].every(Number.isFinite) || min < 0 || min > avg || avg > max) {
+    if (received === 0 || ![min, avg, max].every((value) => Number.isFinite(value)) || min < 0 || min > avg || avg > max) {
       throw new AppError("diagnostic_output_unrecognized", "EOS ping RTT summary was inconsistent");
     }
     rtt = { min, avg, max };
@@ -118,7 +127,7 @@ export function parsePingOutput(output: string, expectedCount: number): PingFind
   return {
     kind: "ping",
     resolved_address: resolvedAddress,
-    reachability: received === 0 ? "unreachable" : received === sent ? "reachable" : "partial",
+    reachability: classifyReachability(sent, received),
     packets_sent: sent,
     packets_received: received,
     packet_loss_percent: Number(loss.toFixed(4)),

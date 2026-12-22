@@ -1,14 +1,9 @@
 import type { ResolvedServerConfig } from "../config/schema.js";
 import { AppError, toAppError, toErrorCode } from "../core/errors.js";
 import type { InventoryHostModel, InventoryModel } from "../inventory/types.js";
-import {
-  buildDeviceFailure,
-  buildDeviceSuccess,
-  runTargetOperation,
-  type DeviceResultBase,
-  type TargetOperationResult
-} from "../operations/targetOperation.js";
-import { EapiSlots, type DiagnosticCapacitySnapshot, type DiagnosticReservationIntent } from "../operations/eapiSlots.js";
+import { buildDeviceFailure, buildDeviceSuccess, runTargetOperation } from "../operations/targetOperation.js";
+import type { DeviceResultBase, TargetOperationResult } from "../operations/targetOperation.js";
+import type { DiagnosticCapacitySnapshot, DiagnosticReservationIntent, EapiSlots } from "../operations/eapiSlots.js";
 import { diagnosticDefinitions } from "./definitions.js";
 import type {
   DiagnosticDefinition,
@@ -39,12 +34,17 @@ export class DiagnosticExecutor {
   private readonly shutdown = new AbortController();
 
   /** `slots` is required and shared with the read tools; the caller (server wiring) owns it and closes it. */
-  constructor(
-    private readonly model: InventoryModel,
-    private readonly config: ResolvedServerConfig,
-    private readonly runner: DiagnosticDeviceRunner,
-    private readonly slots: EapiSlots
-  ) {}
+  private readonly model: InventoryModel;
+  private readonly config: ResolvedServerConfig;
+  private readonly runner: DiagnosticDeviceRunner;
+  private readonly slots: EapiSlots;
+
+  constructor(model: InventoryModel, config: ResolvedServerConfig, runner: DiagnosticDeviceRunner, slots: EapiSlots) {
+    this.model = model;
+    this.config = config;
+    this.runner = runner;
+    this.slots = slots;
+  }
 
   close(): void {
     this.shutdown.abort(new AppError("diagnostic_server_stopping", "Diagnostic executor is stopping"));
@@ -84,7 +84,7 @@ export class DiagnosticExecutor {
           throw new AppError(definition.budget.exceededCode, `Request exceeds ${definition.budget.limitName} ${budgetLimit}`);
         }
       },
-      run: (host, operationSignal) => Promise.all(prepared.executions.map(async (execution) => {
+      run: async (host, operationSignal) => Promise.all(prepared.executions.map(async (execution) => {
         try {
           return await this.runExecution(definition, host, execution, operationSignal, includeRaw);
         } catch (error) {
@@ -157,13 +157,18 @@ export class DiagnosticExecutor {
     }
     switch (outcome.end) {
       case "output":
-      case "device_time_limit":
+      case "device_time_limit": {
         reservation.complete();
         break;
-      case "failed":
-        if (outcome.remote === "not_dispatched") reservation.complete();
-        else reservation.markUncertain(outcome.error.code);
+      }
+      case "failed": {
+        if (outcome.remote === "not_dispatched") {
+          reservation.complete();
+        } else {
+          reservation.markUncertain(outcome.error.code);
+        }
         break;
+      }
     }
     return outcome;
   }

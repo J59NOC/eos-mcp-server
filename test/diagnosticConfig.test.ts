@@ -16,7 +16,7 @@ describe("diagnostic settings", () => {
 
   it("supplies finite defaults without a settings file", async () => {
     const config = await loadServerConfig({ command: "serve" });
-    expect(config.diagnostics).toEqual({
+    expect(config.diagnostics).toStrictEqual({
       defaultPingCount: 3, maxPingCount: 10, maxProbesPerRequest: 100, maxDestinationsPerRequest: 16, deviceConcurrency: 2, maxConcurrentDiagnostics: 32,
       pingReplyTimeoutMs: 1000, commandTimeoutMs: 30_000, httpTimeoutMs: 35_000, overallOperationTimeoutMs: 60_000, nativeRequestTimeout: true,
       defaultCapturePacketCount: 10, maxCapturePacketCount: 1000, defaultCaptureWindowSeconds: 10, maxCaptureWindowSeconds: 60,
@@ -52,10 +52,10 @@ describe("diagnostic settings", () => {
       "  captureOverallOperationTimeoutMs: 45000",
       "  tracerouteTimeoutMs: 40000", "  maxTracerouteDestinationsPerRequest: 2", "  maxTracesPerRequest: 6", "  tracerouteOverallOperationTimeoutMs: 80000"
     ]);
-    expect(config.diagnostics).toEqual({ defaultPingCount: 4, maxPingCount: 20, maxProbesPerRequest: 200, maxDestinationsPerRequest: 8, deviceConcurrency: 2,
-      maxConcurrentDiagnostics: 12, pingReplyTimeoutMs: 2000, commandTimeoutMs: 65000, httpTimeoutMs: 70000, overallOperationTimeoutMs: 90000, nativeRequestTimeout: false,
+    expect(config.diagnostics).toStrictEqual({ defaultPingCount: 4, maxPingCount: 20, maxProbesPerRequest: 200, maxDestinationsPerRequest: 8, deviceConcurrency: 2,
+      maxConcurrentDiagnostics: 12, pingReplyTimeoutMs: 2000, commandTimeoutMs: 65_000, httpTimeoutMs: 70_000, overallOperationTimeoutMs: 90_000, nativeRequestTimeout: false,
       defaultCapturePacketCount: 5, maxCapturePacketCount: 500, defaultCaptureWindowSeconds: 5, maxCaptureWindowSeconds: 30,
-      maxCapturePacketsPerRequest: 1500, captureDeviceConcurrency: 2, captureOverallOperationTimeoutMs: 45000,
+      maxCapturePacketsPerRequest: 1500, captureDeviceConcurrency: 2, captureOverallOperationTimeoutMs: 45_000,
       tracerouteTimeoutMs: 40_000, maxTracerouteDestinationsPerRequest: 2, maxTracesPerRequest: 6, tracerouteOverallOperationTimeoutMs: 80_000 });
   });
 

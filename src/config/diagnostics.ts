@@ -7,7 +7,7 @@ const EOS_MAX_CAPTURE_PACKET_COUNT = 10_000;
 const positiveInteger = z.number().int().positive().max(MAX_TIMER_MS);
 
 export const diagnosticsConfigSchema = z.object({
-  stateFile: z.never({ message: "Removed: diagnostic capacity is now held in memory (ADR 0006); delete this setting" }).optional(),
+  stateFile: z.never({ error: "Removed: diagnostic capacity is now held in memory (ADR 0006); delete this setting" }).optional(),
   defaultPingCount: positiveInteger.default(3),
   maxPingCount: positiveInteger.default(10),
   maxProbesPerRequest: positiveInteger.default(100),

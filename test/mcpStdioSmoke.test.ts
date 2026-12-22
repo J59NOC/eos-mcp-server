@@ -43,9 +43,9 @@ describe("stdio MCP smoke test", () => {
         await client.connect(transport);
 
         const tools = await client.listTools();
-        const toolNames = tools.tools.map((tool) => tool.name).sort();
+        const toolNames = tools.tools.map((tool) => tool.name).toSorted();
 
-        expect(toolNames).toEqual([
+        expect(toolNames).toStrictEqual([
           "eos_get_facts",
           "eos_get_running_config",
           "eos_get_server_info",
@@ -119,11 +119,11 @@ describe("stdio MCP smoke test", () => {
         const listInventory = (await client.callTool({
           name: "eos_list_inventory",
           arguments: {}
-        })) as { structuredContent?: { hosts?: Array<{ inventory_hostname: string }> } };
+        })) as { structuredContent?: { hosts?: { inventory_hostname: string }[] } };
 
-        expect(listInventory.structuredContent?.hosts?.map((host) => host.inventory_hostname)).toEqual(["leaf1"]);
+        expect(listInventory.structuredContent?.hosts?.map((host) => host.inventory_hostname)).toStrictEqual(["leaf1"]);
       } catch (error) {
-        throw new Error(`${error instanceof Error ? error.message : String(error)}\nSTDERR:\n${stderrOutput}`);
+        throw new Error(`${error instanceof Error ? error.message : String(error)}\nSTDERR:\n${stderrOutput}`, { cause: error });
       } finally {
         await client.close();
       }

@@ -1,7 +1,8 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { vi, type Mock } from "vitest";
+import { vi } from "vitest";
+import type { Mock } from "vitest";
 import type { ResolvedServerConfig } from "../src/config/schema.js";
 import { PRIVILEGED_SHOW_COMMANDS } from "../src/show/privilegedShow.js";
 import { diagnosticsConfigSchema } from "../src/config/diagnostics.js";
@@ -24,7 +25,9 @@ export function echoRpcTransport(transport: EapiTransport): EapiTransport {
         ...response,
         async json() {
           const payload = await response.json();
-          if (payload === null || typeof payload !== "object" || Array.isArray(payload)) return payload;
+          if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+            return payload;
+          }
           return { jsonrpc: "2.0", id: JSON.parse(requestJson).id as unknown, ...payload };
         }
       };
@@ -141,7 +144,7 @@ export const pingObservation: DiagnosticObservation = {
 
 /** Runner whose device never answers. A cancelled call never ends the request, so it stays pending (ADR 0006). */
 export function unansweredDiagnosticRunner() {
-  return { execute: vi.fn<DiagnosticDeviceRunner["execute"]>(() => new Promise(() => undefined)) };
+  return { execute: vi.fn<DiagnosticDeviceRunner["execute"]>(() => new Promise(() => {})) };
 }
 
 /** Runner that answers every execution with `observation`. */

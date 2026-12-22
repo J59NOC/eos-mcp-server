@@ -34,10 +34,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "tsx src/index.ts",
-    "lint": "node scripts/static-policy.mjs",
+    "lint": "oxlint && npm run static-policy",
     "prepack": "npm run build",
     "static-policy": "node scripts/static-policy.mjs",
-    "typecheck": "tsc -p tsconfig.test.json",
+    "typecheck": "tsc -p tsconfig.test.json && tsc -p scripts/tsconfig.json",
     "test": "vitest run"
   },
   "engines": {
@@ -50,6 +50,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

@@ -17,8 +17,8 @@ export function evaluateHostEligibility(
   hostName: string,
   effectiveVars: Record<string, unknown>
 ): HostEligibilityEvaluation {
-  const ansibleNetworkOs = readString(effectiveVars.ansible_network_os);
-  const mcpPlatform = readString(effectiveVars.mcp_platform);
+  const ansibleNetworkOs = readString(effectiveVars["ansible_network_os"]);
+  const mcpPlatform = readString(effectiveVars["mcp_platform"]);
   const errors: InventoryValidationError[] = [];
 
   if (

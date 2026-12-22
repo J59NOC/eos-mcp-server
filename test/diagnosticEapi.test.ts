@@ -34,12 +34,12 @@ describe("diagnostic eAPI adapter", () => {
     const config = buildConfig({ readTimeoutMs: 7, eapiVersion: 1 });
     const runner = new EapiDiagnosticRunner(config, new EapiClient(echoRpcTransport({ postJson })));
     const request = preparePing({ kind: "ping", destination: "::1", source: "::1", vrf: "default", count: 1 }, config.diagnostics);
-    expect(await runner.execute(host, request, context())).toEqual({ end: "output", output });
+    await expect(runner.execute(host, request, context())).resolves.toStrictEqual({ end: "output", output });
     expect(postJson).toHaveBeenCalledTimes(1);
     const [connection, body] = postJson.mock.calls[0] ?? [];
     expect(connection).toMatchObject({ timeoutMs: 35_000, validateCerts: true });
     expect(JSON.parse(String(body)).id).toBe("unit-rpc-id");
-    expect(JSON.parse(String(body)).params).toEqual({
+    expect(JSON.parse(String(body)).params).toStrictEqual({
       version: 1, format: "text", cmds: ["enable", "ping vrf default ipv6 ::1 source ::1 repeat 1 timeout 1 interval 1 size 64"], requestTimeout: 30
     });
   });
@@ -61,7 +61,7 @@ describe("diagnostic eAPI adapter", () => {
     const postJson = vi.fn();
     const config = buildConfig();
     const runner = new EapiDiagnosticRunner(config, new EapiClient(echoRpcTransport({ postJson })));
-    expect(await runner.execute(buildHost(), preparePing({ kind: "ping", destination: "::1" }, config.diagnostics), context()))
+    await expect(runner.execute(buildHost(), preparePing({ kind: "ping", destination: "::1" }, config.diagnostics), context())).resolves
       .toMatchObject({ end: "failed", remote: "not_dispatched", error: { code: "connection_username_missing" } });
     expect(postJson).not.toHaveBeenCalled();
   });
@@ -73,14 +73,14 @@ describe("diagnostic eAPI adapter", () => {
     const postJson = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ error: rpcError }), text: async () => "" }));
     const config = buildConfig();
     const runner = new EapiDiagnosticRunner(config, new EapiClient(echoRpcTransport({ postJson })));
-    expect(await runner.execute(host, preparePing({ kind: "ping", destination: "::1" }, config.diagnostics), context()))
+    await expect(runner.execute(host, preparePing({ kind: "ping", destination: "::1" }, config.diagnostics), context())).resolves
       .toMatchObject({ end: "failed", remote: "unknown", evidence: expect.stringContaining(rpcError.message) });
     expect(postJson).toHaveBeenCalledTimes(1);
   });
 
   it("exposes EOS RPC error evidence only when explicitly requested", async () => {
     const postJson = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({
-      error: { code: 1000, message: "private EOS error detail", data: [{ output: "" }, { output: "% private EOS error detail\\n" }] }
+      error: { code: 1000, message: "private EOS error detail", data: [{ output: "" }, { output: String.raw`% private EOS error detail\n` }] }
     }), text: async () => "" }));
     const config = buildConfig();
     const executor = new DiagnosticExecutor(buildInventoryModel({ diagnosticsAllowed: true, effectiveVars: host.effectiveVars }), config,
@@ -137,8 +137,8 @@ describe("diagnostic eAPI adapter", () => {
     const postJson = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ error: pingTimeLimitError }), text: async () => "" }));
     const config = buildConfig();
     const runner = new EapiDiagnosticRunner(config, new EapiClient(echoRpcTransport({ postJson })));
-    expect(await runner.execute(host, preparePing({ kind: "ping", destination: "::1" }, config.diagnostics), context()))
-      .toEqual({ end: "device_time_limit" });
+    await expect(runner.execute(host, preparePing({ kind: "ping", destination: "::1" }, config.diagnostics), context())).resolves
+      .toStrictEqual({ end: "device_time_limit" });
   });
 
   it("fails a ping the device time limit stopped, reporting no reachability, and frees its slot at once", async () => {
@@ -169,7 +169,7 @@ describe("a dispatched diagnostic's request", () => {
     const postJson = vi.fn<EapiTransport["postJson"]>((_connection, _requestJson, signal) => new Promise((resolve, reject) => {
       requestSignal = signal;
       answer = () => resolve({ ok: true, status: 200, json: async () => ({ result: [{ output: "" }, { output }] }), text: async () => "" });
-      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      signal.addEventListener("abort", () => reject(signal.reason as Error), { once: true });
     }));
     return { postJson, answer: () => answer?.(), requestSignal: () => requestSignal };
   }
@@ -207,7 +207,7 @@ describe("packet capture eAPI adapter", () => {
   it("observes that the device time limit ended a capture rather than failing it", async () => {
     const postJson = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ error: deviceTimeLimitError }), text: async () => "" }));
     const runner = new EapiDiagnosticRunner(buildConfig(), new EapiClient(echoRpcTransport({ postJson })));
-    expect(await runner.execute(host, capture(), context())).toEqual({ end: "device_time_limit" });
+    await expect(runner.execute(host, capture(), context())).resolves.toStrictEqual({ end: "device_time_limit" });
     expect(postJson).toHaveBeenCalledTimes(1);
   });
 
@@ -222,7 +222,7 @@ describe("packet capture eAPI adapter", () => {
   ])("keeps a capture uncertain after $label", async ({ rpcError }) => {
     const postJson = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ error: rpcError }), text: async () => "" }));
     const runner = new EapiDiagnosticRunner(buildConfig(), new EapiClient(echoRpcTransport({ postJson })));
-    expect(await runner.execute(host, capture(), context())).toMatchObject({ end: "failed", remote: "unknown", error: { code: "eapi_json_rpc_error" } });
+    await expect(runner.execute(host, capture(), context())).resolves.toMatchObject({ end: "failed", remote: "unknown", error: { code: "eapi_json_rpc_error" } });
     expect(postJson).toHaveBeenCalledTimes(1);
   });
 
@@ -232,12 +232,12 @@ describe("packet capture eAPI adapter", () => {
     config.diagnostics.nativeRequestTimeout = nativeRequestTimeout;
     const runner = new EapiDiagnosticRunner(config, new EapiClient(echoRpcTransport({ postJson })));
     const request = preparePacketCapture({ kind: "packet_capture", interface: "any", vrf: "MGMT", filter: "icmp", packet_count: 2, window_seconds: 7 }, config.diagnostics);
-    expect(await runner.execute(host, request, context())).toEqual({ end: "output", output: packets });
+    await expect(runner.execute(host, request, context())).resolves.toStrictEqual({ end: "output", output: packets });
     expect(postJson).toHaveBeenCalledTimes(1);
     const [connection, body] = postJson.mock.calls[0] ?? [];
     expect(connection?.timeoutMs).toBeGreaterThan(7000);
     expect(JSON.parse(String(body)).id).toBe("unit-rpc-id");
-    expect(JSON.parse(String(body)).params).toEqual({
+    expect(JSON.parse(String(body)).params).toStrictEqual({
       version: "latest", format: "text", cmds: ["enable", "tcpdump interface any vrf MGMT packet-count 2 filter icmp"], requestTimeout: 7
     });
   });

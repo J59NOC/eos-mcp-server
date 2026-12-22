@@ -1,4 +1,5 @@
-import { captureHttpTimeoutMs, captureUncertainHoldMs, type DiagnosticsConfig } from "../config/diagnostics.js";
+import { captureHttpTimeoutMs, captureUncertainHoldMs } from "../config/diagnostics.js";
+import type { DiagnosticsConfig } from "../config/diagnostics.js";
 import { AppError } from "../core/errors.js";
 import { resolveBoundedInteger, validateVrf } from "./validation.js";
 import type { DiagnosticDefinition, PacketCaptureFinding, PacketCaptureRequest, PreparedPacketCapture } from "./types.js";
@@ -60,7 +61,8 @@ export function preparePacketCapture(request: PacketCaptureRequest, config: Diag
   }
   // EOS passes the filter to tcpdump as one argument without a shell; a line break would end the command.
   if (request.filter !== undefined &&
-      (request.filter.trim() === "" || request.filter.length > MAX_FILTER_LENGTH || /[\u0000-\u001f\u007f]/.test(request.filter))) {
+      // oxlint-disable-next-line eslint/no-control-regex -- Rejecting control characters is the purpose of this check.
+      (request.filter.trim() === "" || request.filter.length > MAX_FILTER_LENGTH || /[\u0000-\u001F\u007F]/.test(request.filter))) {
     throw new AppError("packet_capture_filter_invalid",
       `Filter must be a non-blank pcap-filter expression of at most ${MAX_FILTER_LENGTH} characters without control characters`);
   }

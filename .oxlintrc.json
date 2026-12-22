@@ -1,0 +1,161 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Every rule is on. A rule is turned off only for a reason stated below; see "Linting" in docs/DEVELOPMENT.md.
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "promise", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "pedantic": "error",
+    "perf": "error",
+    "style": "error",
+    "restriction": "error",
+    "nursery": "error"
+  },
+  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
+  "ignorePatterns": ["dist", "example-*"],
+  "env": { "node": true, "es2024": true },
+  "rules": {
+    // Configured to match the code base.
+    "eslint/no-use-before-define": ["error", { "functions": false, "variables": false }],
+    // stderr is free for diagnostics; stdout belongs to the MCP stdio transport.
+    "eslint/no-console": ["error", { "allow": ["error", "warn"] }],
+    // Absent and empty strings both mean "not given" here; numbers and any still need an explicit comparison.
+    "typescript/strict-boolean-expressions": ["error", { "allowNullableBoolean": true, "allowNullableString": true }],
+    "typescript/switch-exhaustiveness-check": ["error", { "considerDefaultExhaustiveForUnions": true }],
+    "typescript/explicit-function-return-type": ["error", { "allowExpressions": true }],
+    "typescript/no-confusing-void-expression": ["error", { "ignoreArrowShorthand": true }],
+    "unicorn/filename-case": ["error", { "cases": { "camelCase": true, "kebabCase": true } }],
+
+    // Contradicts another enabled rule or duplicates one.
+    "import/no-named-export": "off",
+    "import/prefer-default-export": "off",
+    "eslint/no-undefined": "off",
+    "unicorn/no-null": "off",
+    "eslint/no-void": "off",
+    "eslint/default-case": "off",
+    "eslint/require-await": "off",
+    "typescript/require-await": "off",
+    "vitest/require-hook": "off",
+    "unicorn/custom-error-definition": "off",
+    "eslint/no-negated-condition": "off",
+    "unicorn/no-negated-condition": "off",
+    "unicorn/no-nested-ternary": "off",
+    "typescript/explicit-module-boundary-types": "off",
+    "typescript/non-nullable-type-assertion-style": "off",
+    "eslint/no-duplicate-imports": "off",
+
+    // Bans language or platform features this Node ESM server is built on.
+    "oxc/no-async-await": "off",
+    "oxc/no-optional-chaining": "off",
+    "oxc/no-rest-spread-properties": "off",
+    "import/no-nodejs-modules": "off",
+    "node/no-top-level-await": "off",
+    "eslint/no-ternary": "off",
+    "eslint/no-continue": "off",
+    "promise/avoid-new": "off",
+    "promise/prefer-await-to-callbacks": "off",
+    "import/no-relative-parent-imports": "off",
+
+    // Ordering, layout and naming only.
+    "eslint/sort-keys": "off",
+    "eslint/sort-imports": "off",
+    "eslint/one-var": "off",
+    "eslint/func-style": "off",
+    "eslint/capitalized-comments": "off",
+    "eslint/id-length": "off",
+    "eslint/init-declarations": "off",
+    "eslint/prefer-destructuring": "off",
+    "eslint/prefer-named-capture-group": "off",
+    "import/group-exports": "off",
+    "import/exports-last": "off",
+    "typescript/explicit-member-accessibility": "off",
+
+    // Size limits and annotations that add indirection or noise, not safety.
+    "eslint/max-statements": "off",
+    "eslint/max-lines": "off",
+    "eslint/max-lines-per-function": "off",
+    "eslint/max-params": "off",
+    "eslint/max-classes-per-file": "off",
+    "import/max-dependencies": "off",
+    "eslint/complexity": "off",
+    "unicorn/max-nested-calls": "off",
+    "eslint/no-magic-numbers": "off",
+    "typescript/prefer-readonly-parameter-types": "off",
+
+    // The u flag adds Unicode case folding (ſ matches s, K matches k), which would loosen the ASCII checks on commands and names.
+    "eslint/require-unicode-regexp": "off"
+  },
+  "overrides": [
+    {
+      // These commands print to a terminal.
+      "files": ["src/cli.ts", "src/commands/**", "scripts/**"],
+      "rules": { "eslint/no-console": "off" }
+    },
+    {
+      // IPv6 address classification works on bits.
+      "files": ["src/diagnostics/destination.ts"],
+      "rules": { "eslint/no-bitwise": "off" }
+    },
+    {
+      // DiagnosticDefinition relies on method bivariance to keep definitions of different kinds in one table.
+      "files": ["src/diagnostics/types.ts"],
+      "rules": { "typescript/method-signature-style": "off" }
+    },
+    {
+      "files": ["test/**"],
+      "rules": {
+        // Vitest rules that contradict each other or the explicit-import setup.
+        "vitest/no-importing-vitest-globals": "off",
+        "vitest/no-hooks": "off",
+        "vitest/prefer-to-be-truthy": "off",
+        "vitest/prefer-to-be-falsy": "off",
+        "vitest/prefer-called-once": "off",
+
+        // Test layout and ceremony.
+        "vitest/padding-around-all": "off",
+        "vitest/padding-around-expect-groups": "off",
+        "vitest/padding-around-test-blocks": "off",
+        "vitest/padding-around-after-each-blocks": "off",
+        "vitest/padding-around-before-each-blocks": "off",
+        "vitest/padding-around-describe-blocks": "off",
+        "vitest/prefer-expect-assertions": "off",
+        "vitest/require-test-timeout": "off",
+        "vitest/max-expects": "off",
+        "vitest/prefer-describe-function-title": "off",
+        "vitest/prefer-lowercase-title": "off",
+        "vitest/require-top-level-describe": "off",
+        "vitest/require-mock-type-parameters": "off",
+        "vitest/no-conditional-in-test": "off",
+
+        // Fakes and fixtures: stubs implement async interfaces, narrow JSON and set the environment.
+        "typescript/promise-function-async": "off",
+        "typescript/explicit-function-return-type": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/no-non-null-assertion": "off",
+        "unicorn/no-await-expression-member": "off",
+        "unicorn/consistent-function-scoping": "off",
+        "node/no-process-env": "off",
+
+        // JSON.parse, expect.any() and mock arguments are typed any.
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-base-to-string": "off",
+
+        // Observing a promise while the test drives timers or aborts is deliberate; typescript/no-floating-promises still catches a forgotten await.
+        "vitest/valid-expect": "off",
+        "promise/prefer-await-to-then": "off",
+        "promise/prefer-catch": "off",
+        "promise/always-return": "off",
+
+        // Never-settling stubs and EventEmitter fakes of node:https.
+        "eslint/no-empty-function": "off",
+        "unicorn/prefer-event-target": "off",
+        "vitest/prefer-spy-on": "off",
+        "node/callback-return": "off"
+      }
+    }
+  ]
+}

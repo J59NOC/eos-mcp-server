@@ -8,10 +8,16 @@ import { diagnosticDefinitions } from "./definitions.js";
 import type { DiagnosticDeviceRunner, DiagnosticExecutionContext, DiagnosticOutcome, PreparedDiagnostic } from "./types.js";
 
 /** eAPI errors whose details carry EOS's own text, kept as evidence. */
-const EVIDENCE_ERROR_CODES = ["eapi_json_rpc_error", "json_output_unavailable", "eapi_http_error", "eapi_response_invalid_json"];
+const EVIDENCE_ERROR_CODES = new Set(["eapi_json_rpc_error", "json_output_unavailable", "eapi_http_error", "eapi_response_invalid_json"]);
 
 export class EapiDiagnosticRunner implements DiagnosticDeviceRunner {
-  constructor(private readonly config: ResolvedServerConfig, private readonly runner: EosTextCommandRunner) {}
+  private readonly config: ResolvedServerConfig;
+  private readonly runner: EosTextCommandRunner;
+
+  constructor(config: ResolvedServerConfig, runner: EosTextCommandRunner) {
+    this.config = config;
+    this.runner = runner;
+  }
 
   async execute(host: InventoryHostModel, request: PreparedDiagnostic, context: DiagnosticExecutionContext): Promise<DiagnosticOutcome> {
     const plan = diagnosticDefinitions[request.kind].eapiExecution(request, this.config.diagnostics);
@@ -42,19 +48,19 @@ export class EapiDiagnosticRunner implements DiagnosticDeviceRunner {
       }
       // After dispatch, an error is never proof that remote work has stopped.
       const code = toErrorCode(error, "diagnostic_execution_failed");
-      if (!EVIDENCE_ERROR_CODES.includes(code)) {
+      if (!EVIDENCE_ERROR_CODES.has(code)) {
         return { end: "failed", error: toAppError(error, code), remote: "unknown" };
       }
-      const data = error instanceof AppError ? error.details?.data : undefined;
+      const data = error instanceof AppError ? error.details?.["data"] : undefined;
       const text = Array.isArray(data)
-        ? data.filter(isObject).map((entry) => entry.output).filter((entry): entry is string => typeof entry === "string").join("")
+        ? data.filter((entry) => isObject(entry)).map((entry) => entry["output"]).filter((entry): entry is string => typeof entry === "string").join("")
         : undefined;
       // RPC error messages contain raw EOS data, so the message is replaced and the text kept only as evidence.
       return {
         end: "failed",
         error: new AppError(code, `EOS diagnostic request failed (${code})`),
         remote: "unknown",
-        evidence: text || toErrorMessage(error)
+        evidence: text === undefined || text === "" ? toErrorMessage(error) : text
       };
     }
   }
@@ -69,11 +75,17 @@ const DEVICE_TIME_LIMIT_ERROR = "Command exceeded its allowed time limit";
  * Measured on cEOS 4.34.3M for both shapes (traceroute without `enable`, ping and tcpdump with it).
  */
 function isDeviceTimeLimitError(error: unknown, enableSent: boolean): boolean {
-  if (!(error instanceof AppError) || error.details?.jsonRpcCode !== 1001) return false;
-  const data = error.details.data;
-  if (!Array.isArray(data) || data.length !== (enableSent ? 2 : 1)) return false;
+  if (!(error instanceof AppError) || error.details?.["jsonRpcCode"] !== 1001) {
+    return false;
+  }
+  const data = error.details["data"];
+  if (!Array.isArray(data) || data.length !== (enableSent ? 2 : 1)) {
+    return false;
+  }
   const enableResult: unknown = enableSent ? data[0] : undefined;
-  const commandResult: unknown = data[data.length - 1];
-  if (enableSent && !(isObject(enableResult) && enableResult.errors === undefined)) return false;
-  return isObject(commandResult) && Array.isArray(commandResult.errors) && commandResult.errors.includes(DEVICE_TIME_LIMIT_ERROR);
+  const commandResult: unknown = data.at(-1);
+  if (enableSent && !(isObject(enableResult) && enableResult["errors"] === undefined)) {
+    return false;
+  }
+  return isObject(commandResult) && Array.isArray(commandResult["errors"]) && commandResult["errors"].includes(DEVICE_TIME_LIMIT_ERROR);
 }

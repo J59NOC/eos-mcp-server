@@ -41,24 +41,24 @@ export interface EosCommandResult {
 }
 
 export interface EosTextCommandRunner {
-  runTextCommands(
+  runTextCommands: (
     connection: EapiConnectionConfig,
     commands: string[],
     options?: RunTextCommandOptions
-  ): Promise<EosCommandResult[]>;
+  ) => Promise<EosCommandResult[]>;
 }
 
 export interface EosCommandRunner {
-  runShowCommands(
+  runShowCommands: (
     connection: EapiConnectionConfig,
     commands: string[],
     outputMode: EapiOutputMode,
     options?: RunShowCommandOptions
-  ): Promise<EosCommandResult[]>;
+  ) => Promise<EosCommandResult[]>;
 }
 
 export function hasEapiResultArray(payload: unknown): payload is { result: unknown[] } {
-  return isObject(payload) && "result" in payload && Array.isArray(payload.result);
+  return isObject(payload) && "result" in payload && Array.isArray(payload["result"]);
 }
 
 export interface EapiRunCmdsResponse {

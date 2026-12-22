@@ -11,23 +11,27 @@ import { resolveEapiConnection } from "./resolveConnection.js";
  * resolving credentials, endpoint, and TLS settings for the eAPI adapter.
  */
 export interface EosDeviceReader {
-  runShowCommands(
+  runShowCommands: (
     host: InventoryHostModel,
     commands: string[],
     outputMode: EapiOutputMode,
     options?: RunShowCommandOptions
-  ): Promise<EosCommandResult[]>;
+  ) => Promise<EosCommandResult[]>;
 }
 
 /** Each request first waits for one of the host's shared eAPI slots and frees it when the request
  * settles (ADR 0009), so `readTimeoutMs` starts at dispatch, not while queued.
  */
 export class EapiDeviceReader implements EosDeviceReader {
-  constructor(
-    private readonly config: ResolvedServerConfig,
-    private readonly runner: EosCommandRunner,
-    private readonly slots: EapiSlots
-  ) {}
+  private readonly config: ResolvedServerConfig;
+  private readonly runner: EosCommandRunner;
+  private readonly slots: EapiSlots;
+
+  constructor(config: ResolvedServerConfig, runner: EosCommandRunner, slots: EapiSlots) {
+    this.config = config;
+    this.runner = runner;
+    this.slots = slots;
+  }
 
   async runShowCommands(
     host: InventoryHostModel,

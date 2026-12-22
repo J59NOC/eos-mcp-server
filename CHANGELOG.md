@@ -5,6 +5,8 @@
 - **Breaking change:** Node.js 26 or later is now required (previously 24). CI and the release workflow run on Node 26 only.
 - Upgrades the runtime dependencies to Zod 4, `@modelcontextprotocol/sdk` 1.32 and `yaml` 2.9, and refreshes transitive dependencies with known advisories. Zod's built-in validation messages are worded differently; the unknown-field guidance of `eos_ping`, `eos_traceroute` and `eos_packet_capture` is unchanged. Integer tool inputs now advertise a `maximum` of 9007199254740991.
 - Internal: builds with TypeScript 7 and `@types/node` 26, and tests with Vitest 5.
+- Internal: `npm run lint` now runs Oxlint with every rule on unless `.oxlintrc.json` gives a reason, and the TypeScript config enables the remaining strictness flags.
+- `eos_get_facts` now fails with `facts_payload_invalid` when `show version` returns an array, instead of reporting success without facts. The unsupported inventory version error shows the value as JSON.
 
 ## 0.14.0-beta
 

@@ -72,8 +72,8 @@ export interface DiagnosticReservationIntent {
 
 export interface DiagnosticReservation {
   readonly requestId: string;
-  complete(): void;
-  markUncertain(reasonCode: string): void;
+  complete: () => void;
+  markUncertain: (reasonCode: string) => void;
 }
 
 export interface EapiSlotLimits {
@@ -97,16 +97,25 @@ export class EapiSlots {
   private readonly reservations = new Map<DiagnosticReservationInfo, NodeJS.Timeout | undefined>();
   private readonly readsHeldByDevice = new Map<string, number>();
   private readonly waiting: Waiter[] = [];
+  private readonly limits: EapiSlotLimits;
   private closed = false;
 
-  constructor(private readonly limits: EapiSlotLimits) {}
+  constructor(limits: EapiSlotLimits) {
+    this.limits = limits;
+  }
 
   close(): void {
-    if (this.closed) return;
+    if (this.closed) {
+      return;
+    }
     this.closed = true;
-    for (const timer of this.reservations.values()) clearTimeout(timer);
+    for (const timer of this.reservations.values()) {
+      clearTimeout(timer);
+    }
     const error = closedError();
-    for (const waiter of this.waiting.splice(0)) waiter.reject(error);
+    for (const waiter of this.waiting.splice(0)) {
+      waiter.reject(error);
+    }
   }
 
   /** Top-level counts cover diagnostics; `devices` also shows each host's read slots. */
@@ -146,7 +155,9 @@ export class EapiSlots {
     };
     const kindEntry = (device: DiagnosticDeviceCapacity, diagnostic: string): DiagnosticKindSlotCounts => {
       const existingCounts = device.kinds[diagnostic];
-      if (existingCounts !== undefined) return existingCounts;
+      if (existingCounts !== undefined) {
+        return existingCounts;
+      }
       const newCounts = { active_count: 0, uncertain_count: 0, queued_count: 0 };
       device.kinds[diagnostic] = newCounts;
       return newCounts;
@@ -162,7 +173,9 @@ export class EapiSlots {
         kindCounts.active_count += 1;
       }
     }
-    for (const [inventoryHostname, readsHeld] of this.readsHeldByDevice) deviceEntry(inventoryHostname).read_active_count = readsHeld;
+    for (const [inventoryHostname, readsHeld] of this.readsHeldByDevice) {
+      deviceEntry(inventoryHostname).read_active_count = readsHeld;
+    }
     for (const waiter of this.waiting) {
       const entry = deviceEntry(waiter.inventoryHostname);
       if (waiter.kind === "read") {
@@ -175,15 +188,15 @@ export class EapiSlots {
     for (const entry of devices.values()) {
       entry.available_count = this.diagnosticHeadroom(entry.active_count + entry.uncertain_count, entry.read_active_count, serverAvailable);
     }
-    return Array.from(devices.values()).sort((left, right) => left.inventory_hostname.localeCompare(right.inventory_hostname));
+    return [...devices.values()].toSorted((left, right) => left.inventory_hostname.localeCompare(right.inventory_hostname));
   }
 
   /** Waits for a read slot on the host; the returned function frees it. */
-  acquireRead(signal: AbortSignal | undefined, inventoryHostname: string): Promise<() => void> {
+  async acquireRead(signal: AbortSignal | undefined, inventoryHostname: string): Promise<() => void> {
     return this.enqueue(signal, { inventoryHostname, kind: "read" }, () => this.reserveRead(inventoryHostname));
   }
 
-  acquireDiagnostic(signal: AbortSignal | undefined, intent: DiagnosticReservationIntent): Promise<DiagnosticReservation> {
+  async acquireDiagnostic(signal: AbortSignal | undefined, intent: DiagnosticReservationIntent): Promise<DiagnosticReservation> {
     const slot: SlotRequest = {
       inventoryHostname: intent.inventoryHostname,
       kind: "diagnostic",
@@ -193,7 +206,7 @@ export class EapiSlots {
     return this.enqueue(signal, slot, () => this.reserveDiagnostic(intent));
   }
 
-  private enqueue<TSlot>(signal: AbortSignal | undefined, slot: SlotRequest, reserve: () => TSlot): Promise<TSlot> {
+  private async enqueue<TSlot>(signal: AbortSignal | undefined, slot: SlotRequest, reserve: () => TSlot): Promise<TSlot> {
     return new Promise((resolve, reject) => {
       if (signal?.aborted === true) {
         reject(abortedError());
@@ -205,7 +218,9 @@ export class EapiSlots {
       }
       const cancelled = (): void => {
         const index = this.waiting.indexOf(waiter);
-        if (index >= 0) this.waiting.splice(index, 1);
+        if (index !== -1) {
+          this.waiting.splice(index, 1);
+        }
         waiter.reject(abortedError());
       };
       const stopListening = (): void => signal?.removeEventListener("abort", cancelled);
@@ -232,7 +247,9 @@ export class EapiSlots {
   private hasRoom(waiter: Waiter): boolean {
     const diagnosticsHeld = this.diagnosticSlotsHeldBy(waiter.inventoryHostname);
     const readsHeld = this.readsHeldByDevice.get(waiter.inventoryHostname) ?? 0;
-    if (waiter.kind === "read") return diagnosticsHeld + readsHeld < this.limits.deviceLimit;
+    if (waiter.kind === "read") {
+      return diagnosticsHeld + readsHeld < this.limits.deviceLimit;
+    }
     if (waiter.kindDeviceLimit !== undefined && this.diagnosticSlotsHeldBy(waiter.inventoryHostname, waiter.diagnostic) >= waiter.kindDeviceLimit) {
       return false;
     }
@@ -254,7 +271,9 @@ export class EapiSlots {
   private diagnosticSlotsHeldBy(inventoryHostname: string, diagnostic?: string): number {
     let held = 0;
     for (const reservation of this.reservations.keys()) {
-      if (reservation.inventory_hostname === inventoryHostname && (diagnostic === undefined || reservation.diagnostic === diagnostic)) held += 1;
+      if (reservation.inventory_hostname === inventoryHostname && (diagnostic === undefined || reservation.diagnostic === diagnostic)) {
+        held += 1;
+      }
     }
     return held;
   }
@@ -263,7 +282,9 @@ export class EapiSlots {
     this.adjustReadsHeld(inventoryHostname, 1);
     let released = false;
     return () => {
-      if (released) return;
+      if (released) {
+        return;
+      }
       released = true;
       this.adjustReadsHeld(inventoryHostname, -1);
       this.grantWaiting();
@@ -273,8 +294,11 @@ export class EapiSlots {
   /** Keeps only hosts that hold reads, so the snapshot lists no idle hosts. */
   private adjustReadsHeld(inventoryHostname: string, change: 1 | -1): void {
     const readsHeld = (this.readsHeldByDevice.get(inventoryHostname) ?? 0) + change;
-    if (readsHeld > 0) this.readsHeldByDevice.set(inventoryHostname, readsHeld);
-    else this.readsHeldByDevice.delete(inventoryHostname);
+    if (readsHeld > 0) {
+      this.readsHeldByDevice.set(inventoryHostname, readsHeld);
+    } else {
+      this.readsHeldByDevice.delete(inventoryHostname);
+    }
   }
 
   private reserveDiagnostic(intent: DiagnosticReservationIntent): DiagnosticReservation {
@@ -295,7 +319,9 @@ export class EapiSlots {
   }
 
   private freeDiagnostic(state: DiagnosticReservationInfo): void {
-    if (!this.reservations.has(state)) return;
+    if (!this.reservations.has(state)) {
+      return;
+    }
     clearTimeout(this.reservations.get(state));
     this.reservations.delete(state);
     this.grantWaiting();
@@ -316,7 +342,9 @@ export class EapiSlots {
   }
 
   private markUncertain(state: DiagnosticReservationInfo, reasonCode: string, uncertainHoldMs: number): void {
-    if (this.closed || !this.reservations.has(state) || state.state === "uncertain") return;
+    if (this.closed || !this.reservations.has(state) || state.state === "uncertain") {
+      return;
+    }
     const now = Date.now();
     state.state = "uncertain";
     state.uncertain_since = new Date(now).toISOString();

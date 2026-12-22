@@ -48,7 +48,7 @@ export function prepareDestinations(destinations: readonly string[], options: De
 export function prepareDestination(destination: string, options: DestinationOptions): PreparedDestination {
   const parsed = parseDestination(destination);
   const sourceFamily = options.source === undefined ? undefined : validateAddress(options.source);
-  const requestedFamily = options.address_family === undefined ? undefined : options.address_family === "ipv6" ? 6 : 4;
+  const requestedFamily = options.address_family === undefined ? undefined : familyNumber(options.address_family);
   if (requestedFamily !== undefined && sourceFamily !== undefined && requestedFamily !== sourceFamily) {
     throw new AppError("diagnostic_address_family_conflict", "address_family conflicts with the address family of source");
   }
@@ -60,6 +60,10 @@ export function prepareDestination(destination: string, options: DestinationOpti
     ? `literal:${canonicalAddress(parsed.address, parsed.addressFamily)}`
     : `name:${parsed.name.toLowerCase().replace(/\.$/, "")}`;
   return { destination, addressFamily, key };
+}
+
+function familyNumber(family: "ipv4" | "ipv6"): AddressFamily {
+  return family === "ipv6" ? 6 : 4;
 }
 
 function parseDestination(destination: string): ParsedDestination {
@@ -89,7 +93,9 @@ function isLegacyNumericIpv4(candidate: string): boolean {
  */
 function isHostName(candidate: string): boolean {
   const withoutTrailingDot = candidate.endsWith(".") ? candidate.slice(0, -1) : candidate;
-  if (withoutTrailingDot.length === 0 || withoutTrailingDot.length > MAX_NAME_LENGTH || !/[A-Za-z]/.test(withoutTrailingDot)) return false;
+  if (withoutTrailingDot.length === 0 || withoutTrailingDot.length > MAX_NAME_LENGTH || !/[A-Za-z]/.test(withoutTrailingDot)) {
+    return false;
+  }
   return withoutTrailingDot.split(".").every((label) => HOST_LABEL_PATTERN.test(label));
 }
 
@@ -107,12 +113,12 @@ export function validateAddress(address: string): AddressFamily {
   const right = halves[1]?.split(":").filter(Boolean) ?? [];
   const words = halves.length === 1
     ? left.map((word) => Number.parseInt(word, 16))
-    : [...left, ...Array<string>(8 - left.length - right.length).fill("0"), ...right].map((word) => Number.parseInt(word, 16));
+    : [...left, ...Array.from({ length: 8 - left.length - right.length }, () => "0"), ...right].map((word) => Number.parseInt(word, 16));
   const first = words[0] ?? 0;
-  if (words.every((word) => word === 0) || (first & 0xff00) === 0xff00 || (first & 0xffc0) === 0xfe80) {
+  if (words.every((word) => word === 0) || (first & 0xFF_00) === 0xFF_00 || (first & 0xFF_C0) === 0xFE_80) {
     throw new AppError("diagnostic_address_invalid", "Unspecified, multicast, and IPv6 link-local addresses are not supported");
   }
-  if (words.slice(0, 5).every((word) => word === 0) && words[5] === 0xffff) {
+  if (words.slice(0, 5).every((word) => word === 0) && words[5] === 0xFF_FF) {
     // Prevent mapped addresses from bypassing IPv4 destination restrictions.
     const high = words[6] ?? 0;
     const low = words[7] ?? 0;

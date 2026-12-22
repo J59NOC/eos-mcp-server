@@ -11,11 +11,7 @@ export interface ResolvedInventoryTarget {
   resolvedHosts: InventoryHostModel[];
 }
 
-export class InventoryResolutionError extends AppError {
-  constructor(code: string, message: string) {
-    super(code, message);
-  }
-}
+export class InventoryResolutionError extends AppError {}
 
 export function resolveInventoryTarget(
   model: InventoryModel,
@@ -80,7 +76,7 @@ function validateHostsForOperation(
   if (deniedHosts.length > 0) {
     throw new InventoryResolutionError(
       "policy_denied",
-      `Policy denied: target ${target} includes host(s) not permitted for read operations: ${deniedHosts.sort().join(", ")}`
+      `Policy denied: target ${target} includes host(s) not permitted for read operations: ${deniedHosts.toSorted().join(", ")}`
     );
   }
 }

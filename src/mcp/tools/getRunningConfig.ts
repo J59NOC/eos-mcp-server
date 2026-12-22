@@ -4,6 +4,7 @@ import type { EosDeviceReader } from "../../connection/eosDeviceReader.js";
 import type { InventoryModel } from "../../inventory/types.js";
 import { getRunningConfig } from "../../configuration/getRunningConfig.js";
 import { buildJsonToolResult } from "../toolResult.js";
+import type { JsonToolResult } from "../toolResult.js";
 
 export const getRunningConfigInputSchema = z
   .object({
@@ -18,7 +19,7 @@ export async function buildGetRunningConfigToolResult(
   args: z.infer<typeof getRunningConfigInputSchema>,
   reader: EosDeviceReader,
   signal?: AbortSignal
-) {
+): Promise<JsonToolResult> {
   const payload = await getRunningConfig(
     inventoryModel,
     config,

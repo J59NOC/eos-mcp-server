@@ -2,13 +2,8 @@ import type { ResolvedServerConfig } from "../config/schema.js";
 import type { EosCommandResult } from "../eapi/types.js";
 import type { EosDeviceReader } from "../connection/eosDeviceReader.js";
 import type { InventoryModel } from "../inventory/types.js";
-import {
-  buildDeviceSuccess,
-  readOperationLimits,
-  runTargetOperation,
-  type DeviceResult,
-  type TargetOperationResult
-} from "../operations/targetOperation.js";
+import { buildDeviceSuccess, readOperationLimits, runTargetOperation } from "../operations/targetOperation.js";
+import type { DeviceResult, TargetOperationResult } from "../operations/targetOperation.js";
 
 export interface ProbeDevicesOptions {
   target: string;
@@ -33,14 +28,12 @@ export async function probeDevices(
     operationName: "eos_probe_devices",
     ...readOperationLimits(config),
     ...(signal !== undefined ? { signal } : {}),
-    run: async (host, signal) => {
+    run: async (host, hostSignal) => {
       const commandResults = await reader.runShowCommands(host, ["show version"], "json", {
-        signal,
+        signal: hostSignal,
         includeRawEntries: options.include_raw
       });
-      return [buildDeviceSuccess(host, {
-        ...(options.include_raw ? { command_results: commandResults } : {})
-      })];
+      return [buildDeviceSuccess(host, options.include_raw ? { command_results: commandResults } : {})];
     },
     failureCode: "probe_failed"
   });

@@ -27,7 +27,7 @@ export async function runProbe(config: ResolvedServerConfig, target: string, asJ
     console.log(`Devices: ${result.summary.success_count}/${result.summary.total_count} succeeded`);
 
     for (const entry of result.results) {
-      const suffix = entry.status === "success" ? "" : ` - ${entry.message ?? entry.error_code ?? "failed"}`;
+      const suffix = entry.status === "success" ? "" : ` - ${entry.message}`;
       console.log(`- ${entry.inventory_hostname}: ${entry.status}${suffix}`);
     }
   }

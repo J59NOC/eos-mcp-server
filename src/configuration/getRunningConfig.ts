@@ -4,13 +4,8 @@ import { normalizeSingleLineEosInput } from "../eapi/commands.js";
 import type { EosCommandResult } from "../eapi/types.js";
 import type { EosDeviceReader } from "../connection/eosDeviceReader.js";
 import type { InventoryModel } from "../inventory/types.js";
-import {
-  buildDeviceSuccess,
-  readOperationLimits,
-  runTargetOperation,
-  type DeviceResult,
-  type TargetOperationResult
-} from "../operations/targetOperation.js";
+import { buildDeviceSuccess, readOperationLimits, runTargetOperation } from "../operations/targetOperation.js";
+import type { DeviceResult, TargetOperationResult } from "../operations/targetOperation.js";
 
 export interface GetRunningConfigOptions {
   target: string;
@@ -44,9 +39,9 @@ export async function getRunningConfig(
         throw new AppError("running_config_section_required", "Group targets for eos_get_running_config require a section");
       }
     },
-    run: async (host, signal): Promise<Array<GetRunningConfigResult["results"][number]>> => [
+    run: async (host, hostSignal): Promise<GetRunningConfigResult["results"][number][]> => [
       buildDeviceSuccess(host, {
-        config_text: extractConfigText(await reader.runShowCommands(host, [command], "text", { enable: true, signal }))
+        config_text: extractConfigText(await reader.runShowCommands(host, [command], "text", { enable: true, signal: hostSignal }))
       })
     ],
     failureCode: "running_config_failed",

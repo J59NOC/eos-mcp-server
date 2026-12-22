@@ -64,7 +64,9 @@ export function prepareTraceroute(request: TracerouteExecutionRequest): Prepared
 }
 
 function buildPreparedTraceroute(shared: Omit<TracerouteExecutionRequest, "destination">, prepared: PreparedDestination): PreparedTraceroute {
-  if (shared.vrf !== undefined) validateVrf(shared.vrf);
+  if (shared.vrf !== undefined) {
+    validateVrf(shared.vrf);
+  }
   return { ...shared, destination: prepared.destination, addressFamily: prepared.addressFamily };
 }
 
@@ -87,14 +89,14 @@ const HOP_LINE_PATTERN = /^\s*(\d{1,3})\s+(\S.*)$/;
 const PROBE_PATTERN = /\s*(?:(\*)|(\S+) \(([^()\s]+)\)\s+(\d+(?:\.\d+)?) ms|(\d+(?:\.\d+)?) ms)(?:\s+(![A-Za-z0-9<>-]*))?/y;
 
 export function parseTracerouteOutput(output: string): TracerouteFinding {
-  const normalized = output.replace(/\r\n/g, "\n");
+  const normalized = output.replaceAll("\r\n", "\n");
   if (/^%/m.test(normalized)) {
     throw new AppError("diagnostic_command_failed", "EOS could not execute the requested traceroute");
   }
   throwOnDestinationFailure(normalized, "");
   const lines = normalized.split("\n").filter((line) => line.trim() !== "");
   const { resolvedAddress, maxHops } = parseHeader(lines[0]);
-  const hops = lines.slice(1).map(parseHopLine);
+  const hops = lines.slice(1).map((line) => parseHopLine(line));
   if (hops.length === 0) {
     throw new AppError("diagnostic_output_unrecognized", "EOS traceroute output contained no hops");
   }
@@ -102,7 +104,7 @@ export function parseTracerouteOutput(output: string): TracerouteFinding {
   if (hops.length > maxHops || hops.some((hop, index) => hop.hop !== index + 1)) {
     throw new AppError("diagnostic_output_unrecognized", `EOS traceroute output did not number its hops 1, 2, 3, ... up to at most ${maxHops}`);
   }
-  const lastHop = hops[hops.length - 1];
+  const lastHop = hops.at(-1);
   // Traceroute ends before its hop limit only when a probe got a final reply (the destination, or an ICMP error such as !N/!H);
   // a hop with no replies can never end a trace, so this output is truncated or not traceroute's.
   if (hops.length < maxHops && lastHop?.responses.every((response) => response === null) === true) {
@@ -126,12 +128,12 @@ function parseHeader(headerLine: string | undefined): { resolvedAddress: string;
 /** A probe with no new responder prints only its RTT, meaning the previous responder answered again. */
 function parseHopLine(line: string): TracerouteHop {
   const match = HOP_LINE_PATTERN.exec(line);
-  const hopNumber = match === null ? NaN : Number(match[1]);
+  const hopNumber = match === null ? Number.NaN : Number(match[1]);
   const body = match?.[2]?.trimEnd();
   if (body === undefined || !Number.isSafeInteger(hopNumber)) {
     throw new AppError("diagnostic_output_unrecognized", "EOS traceroute output contained an unrecognized line");
   }
-  const responses: Array<TracerouteResponse | null> = [];
+  const responses: (TracerouteResponse | null)[] = [];
   let previous: Pick<TracerouteResponse, "address" | "name"> | undefined;
   PROBE_PATTERN.lastIndex = 0;
   let position = 0;
@@ -189,6 +191,8 @@ function addressComparisonKey(printedAddress: string): string | undefined {
   const address = scopeStart === -1 ? printedAddress : printedAddress.slice(0, scopeStart);
   const zone = scopeStart === -1 ? undefined : printedAddress.slice(scopeStart + 1);
   const family = isIP(address);
-  if (family === 0 || (zone !== undefined && (family !== 6 || !ZONE_PATTERN.test(zone)))) return undefined;
+  if (family === 0 || (zone !== undefined && (family !== 6 || !ZONE_PATTERN.test(zone)))) {
+    return undefined;
+  }
   return family === 6 ? `${canonicalAddress(address, 6)}${zone === undefined ? "" : `%${zone}`}` : address;
 }

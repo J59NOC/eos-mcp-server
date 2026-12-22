@@ -70,3 +70,13 @@ make typecheck
 ```
 
 The repository's [AGENTS.md](../AGENTS.md) lists all common commands and architectural guidance.
+
+## Linting
+
+`npm run lint` runs [Oxlint](https://oxc.rs/docs/guide/usage/linter) with type-aware rules, then `scripts/static-policy.mjs`. Every rule is on by default, including new ones that arrive with an Oxlint upgrade.
+
+- Fix the code rather than suppressing a finding.
+- If the code cannot reasonably change, suppress one line, name the rule and give the reason: `// oxlint-disable-next-line plugin/rule -- reason`. The static policy rejects any other form, and Oxlint reports suppressions that are no longer needed.
+- Turn a rule off in `.oxlintrc.json`, under the comment that states why, when it would need many suppressions or only makes the code more complex without making it safer.
+
+`tsconfig.json` follows the same policy: every strictness flag is on except `isolatedDeclarations`, which would need hand-written types for each Zod schema, and `skipLibCheck: false`, which only reports errors inside dependencies.

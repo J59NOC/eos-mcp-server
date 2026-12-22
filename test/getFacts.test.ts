@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { loadInventoryModel } from "../src/inventory/loadInventory.js";
-import { getFacts, type GetFactsOptions } from "../src/facts/getFacts.js";
+import { getFacts } from "../src/facts/getFacts.js";
+import type { GetFactsOptions } from "../src/facts/getFacts.js";
 import { buildConfig, mockRunShowCommands, setTestPasswordEnv, writeTempInventory } from "./helpers.js";
 
 describe("getFacts", () => {
@@ -29,7 +30,7 @@ describe("getFacts", () => {
             version: "4.32.1F",
             serialNumber: "ABC123",
             systemMacAddress: "00:11:22:33:44:55",
-            uptime: 12345
+            uptime: 12_345
           }
         }
       ])
@@ -92,7 +93,7 @@ describe("getFacts", () => {
       "json",
       expect.objectContaining({ includeRawEntries: true })
     );
-    expect(result.results[0]?.command_results?.[0]?.raw_entry).toEqual(rawEntry);
+    expect(result.results[0]?.command_results?.[0]?.raw_entry).toStrictEqual(rawEntry);
   });
 
   it("excludes raw_entry by default when include_raw is omitted", async () => {

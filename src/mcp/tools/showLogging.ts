@@ -5,6 +5,7 @@ import type { InventoryModel } from "../../inventory/types.js";
 import { LOGGING_SEVERITIES } from "../../logging/loggingQuery.js";
 import { showLogging } from "../../logging/showLogging.js";
 import { buildJsonToolResult } from "../toolResult.js";
+import type { JsonToolResult } from "../toolResult.js";
 
 export const showLoggingInputSchema = z
   .object({
@@ -20,7 +21,7 @@ export async function buildShowLoggingToolResult(
   args: z.infer<typeof showLoggingInputSchema>,
   reader: EosDeviceReader,
   signal?: AbortSignal
-) {
+): Promise<JsonToolResult> {
   const payload = await showLogging(
     inventoryModel,
     config,

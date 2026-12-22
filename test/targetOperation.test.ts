@@ -1,13 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppError } from "../src/core/errors.js";
 import type { InventoryHostModel } from "../src/inventory/types.js";
-import {
-  buildDeviceSuccess,
-  readOperationLimits,
-  runTargetOperation,
-  type DeviceResultBase,
-  type TargetOperationOptions
-} from "../src/operations/targetOperation.js";
+import { buildDeviceSuccess, readOperationLimits, runTargetOperation } from "../src/operations/targetOperation.js";
+import type { DeviceResultBase, TargetOperationOptions } from "../src/operations/targetOperation.js";
 import { buildConfig, buildInventoryModel, loadSwitchesModel } from "./helpers.js";
 
 type Entry = DeviceResultBase & { note?: string };
@@ -39,7 +34,7 @@ describe("runTargetOperation", () => {
       echoed: true,
       summary: { total_count: 4, success_count: 2, failed_count: 2 }
     });
-    expect(response.results.map((entry) => entry.inventory_hostname)).toEqual(
+    expect(response.results.map((entry) => entry.inventory_hostname)).toStrictEqual(
       response.resolved_devices.flatMap((hostname) => [hostname, hostname])
     );
   });
@@ -47,12 +42,14 @@ describe("runTargetOperation", () => {
   it("turns a throwing host into that host's failed entry, keeping an AppError's own code over the fallback", async () => {
     const response = await runTargetOperation(await loadSwitchesModel(), buildConfig(), options({
       run: async (host) => {
-        if (host.inventoryHostname === "leaf1") throw new AppError("eapi_transport_error", "Lost connection");
+        if (host.inventoryHostname === "leaf1") {
+          throw new AppError("eapi_transport_error", "Lost connection");
+        }
         throw new Error("plain failure");
       }
     }));
-    expect(response.summary).toEqual({ total_count: 2, success_count: 0, failed_count: 2 });
-    expect(response.results).toEqual(expect.arrayContaining([
+    expect(response.summary).toStrictEqual({ total_count: 2, success_count: 0, failed_count: 2 });
+    expect(response.results).toStrictEqual(expect.arrayContaining([
       expect.objectContaining({ inventory_hostname: "leaf1", status: "failed", error_code: "eapi_transport_error", message: "Lost connection" }),
       expect.objectContaining({ inventory_hostname: "leaf2", status: "failed", error_code: "test_failed", message: "plain failure" })
     ]));
@@ -75,7 +72,7 @@ describe("runTargetOperation", () => {
   });
 
   it("contacts at most `concurrency` hosts at once", async () => {
-    const releases: Array<() => void> = [];
+    const releases: (() => void)[] = [];
     const run = vi.fn((host: InventoryHostModel) => new Promise<Entry[]>((resolve) => {
       releases.push(() => resolve([buildDeviceSuccess(host, {})]));
     }));
@@ -93,7 +90,7 @@ describe("runTargetOperation", () => {
     const pending = runTargetOperation(buildInventoryModel(), buildConfig(), options({
       target: "leaf1",
       deadline: { ms: 50, settingName: "diagnostics.captureOverallOperationTimeoutMs" },
-      run: (_host, signal) => { hostSignal = signal; return new Promise(() => undefined); }
+      run: (_host, signal) => { hostSignal = signal; return new Promise(() => {}); }
     }));
     const rejected = expect(pending).rejects.toMatchObject({
       code: "operation_timeout",
@@ -109,7 +106,7 @@ describe("runTargetOperation", () => {
     const pending = runTargetOperation(buildInventoryModel(), buildConfig(), options({
       target: "leaf1",
       signal: controller.signal,
-      run: () => new Promise(() => undefined)
+      run: () => new Promise(() => {})
     }));
     controller.abort();
     await expect(pending).rejects.toMatchObject({ code: "operation_aborted", message: "eos_test was cancelled" });
@@ -119,7 +116,7 @@ describe("runTargetOperation", () => {
     { label: "default advice", narrowingGuidance: undefined, guidance: "Reduce the number of target devices or narrow the request scope." },
     { label: "the caller's advice", narrowingGuidance: "Use a section filter.", guidance: "Use a section filter." }
   ])("rejects a response over maxResponseSizeBytes with $label", async ({ narrowingGuidance, guidance }) => {
-    const run = async (host: InventoryHostModel): Promise<Entry[]> => [buildDeviceSuccess(host, { note: "x".repeat(1_000) })];
+    const run = async (host: InventoryHostModel): Promise<Entry[]> => [buildDeviceSuccess(host, { note: "x".repeat(1000) })];
     await expect(runTargetOperation(buildInventoryModel(), buildConfig({ maxResponseSizeBytes: 500 }), options({
       target: "leaf1",
       run,
@@ -130,15 +127,15 @@ describe("runTargetOperation", () => {
 
 describe("readOperationLimits", () => {
   it("uses readFanOut and names the top-level deadline", () => {
-    expect(readOperationLimits(buildConfig({ readFanOut: 4, overallOperationTimeoutMs: 1_000 }))).toEqual({
+    expect(readOperationLimits(buildConfig({ readFanOut: 4, overallOperationTimeoutMs: 1000 }))).toStrictEqual({
       concurrency: 4,
-      deadline: { ms: 1_000, settingName: "overallOperationTimeoutMs" }
+      deadline: { ms: 1000, settingName: "overallOperationTimeoutMs" }
     });
   });
 
   it("sets no deadline when overallOperationTimeoutMs is unset", () => {
     const config = buildConfig({ readFanOut: 4 });
     delete (config as { overallOperationTimeoutMs?: number }).overallOperationTimeoutMs;
-    expect(readOperationLimits(config)).toEqual({ concurrency: 4 });
+    expect(readOperationLimits(config)).toStrictEqual({ concurrency: 4 });
   });
 });

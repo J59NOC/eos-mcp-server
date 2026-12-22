@@ -1,6 +1,7 @@
-import { AppError, toErrorCode, toErrorMessage } from "../core/errors.js";
+import { AppError, toAppError, toErrorCode, toErrorMessage } from "../core/errors.js";
 import type { ResolvedServerConfig } from "../config/schema.js";
-import { resolveInventoryTarget, type ResolvedInventoryTarget } from "../inventory/resolveTarget.js";
+import { resolveInventoryTarget } from "../inventory/resolveTarget.js";
+import type { ResolvedInventoryTarget } from "../inventory/resolveTarget.js";
 import type { InventoryHostModel, InventoryModel } from "../inventory/types.js";
 
 /** The fields every per-host entry carries, read or diagnostic. */
@@ -36,6 +37,10 @@ export interface TargetOperationResult<TEntry extends DeviceResultBase> {
   results: TEntry[];
 }
 
+/** For operations that add no fields to the response. */
+// oxlint-disable-next-line typescript/no-generated-empty-object-type -- An empty object type is the identity of the intersection it is used in.
+export type NoExtraFields = Record<never, never>;
+
 export interface TargetOperationOptions<TEntry extends DeviceResultBase, TExtra extends Record<string, unknown>> {
   target: string;
   /** The MCP tool name, used in timeout and size-limit errors. */
@@ -61,7 +66,7 @@ export interface TargetOperationOptions<TEntry extends DeviceResultBase, TExtra 
  * a host's failure into that host's entry, so one host never fails the call. The deadline and the
  * caller's signal abort the work and reject the call with `operation_timeout` or `operation_aborted`.
  */
-export async function runTargetOperation<TEntry extends DeviceResultBase, TExtra extends Record<string, unknown> = Record<never, never>>(
+export async function runTargetOperation<TEntry extends DeviceResultBase, TExtra extends Record<string, unknown> = NoExtraFields>(
   model: InventoryModel,
   config: ResolvedServerConfig,
   options: TargetOperationOptions<TEntry, TExtra>
@@ -75,8 +80,8 @@ export async function runTargetOperation<TEntry extends DeviceResultBase, TExtra
   }
   options.validateTarget?.(resolvedTarget);
 
-  const entriesByHost = await runWithDeadline(options, (signal) =>
-    mapWithConcurrency(resolvedTarget.resolvedHosts, options.concurrency, async (host): Promise<Array<TEntry | FailedDeviceResult>> => {
+  const entriesByHost = await runWithDeadline(options, async (signal) =>
+    mapWithConcurrency(resolvedTarget.resolvedHosts, options.concurrency, async (host): Promise<(TEntry | FailedDeviceResult)[]> => {
       try {
         return await options.run(host, signal);
       } catch (error) {
@@ -85,6 +90,7 @@ export async function runTargetOperation<TEntry extends DeviceResultBase, TExtra
     }, signal));
   const results = entriesByHost.flat();
 
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TypeScript cannot relate a spread of the generic TExtra to TExtra.
   const response = {
     target: options.target,
     target_type: resolvedTarget.targetType,
@@ -95,14 +101,14 @@ export async function runTargetOperation<TEntry extends DeviceResultBase, TExtra
       failed_count: results.filter((result) => result.status === "failed").length
     },
     results,
-    ...(options.extra ?? {})
+    ...options.extra
   } as TargetOperationResult<TEntry | FailedDeviceResult> & TExtra;
   enforceResponseSizeLimit(config, response, options.operationName, options.narrowingGuidance);
   return response;
 }
 
 /** The concurrency and deadline every read tool uses: `readFanOut` hosts at once, within the top-level `overallOperationTimeoutMs`. */
-export function readOperationLimits(config: ResolvedServerConfig): Pick<TargetOperationOptions<DeviceResultBase, Record<never, never>>, "concurrency" | "deadline"> {
+export function readOperationLimits(config: ResolvedServerConfig): Pick<TargetOperationOptions<DeviceResultBase, NoExtraFields>, "concurrency" | "deadline"> {
   return {
     concurrency: config.readFanOut,
     ...(config.overallOperationTimeoutMs === undefined
@@ -140,7 +146,7 @@ async function mapWithConcurrency<TItem, TResult>(
   worker: (item: TItem) => Promise<TResult>,
   signal: AbortSignal
 ): Promise<TResult[]> {
-  const results: TResult[] = new Array<TResult>(items.length);
+  const results: TResult[] = [];
   let nextIndex = 0;
 
   async function runWorker(): Promise<void> {
@@ -154,13 +160,14 @@ async function mapWithConcurrency<TItem, TResult>(
       if (item === undefined) {
         continue;
       }
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Each worker handles one item at a time; that is the concurrency limit.
       results[currentIndex] = await worker(item);
     }
   }
 
   // Workers start in item order within one tick, so work that queues on start keeps host order.
   const workerCount = Math.min(Math.max(concurrencyLimit, 1), items.length);
-  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  await Promise.all(Array.from({ length: workerCount }, async () => runWorker()));
   return results;
 }
 
@@ -190,7 +197,7 @@ async function runWithDeadline<TResult>(
       )), deadline.ms);
     }
     const aborted = new Promise<never>((_resolve, reject) => {
-      onAbort = () => reject(controller.signal.reason);
+      onAbort = (): void => reject(toAppError(controller.signal.reason, "operation_aborted"));
       controller.signal.addEventListener("abort", onAbort, { once: true });
       if (controller.signal.aborted) {
         onAbort();

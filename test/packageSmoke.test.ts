@@ -164,7 +164,7 @@ describe("packaged CLI smoke test", () => {
           await client.connect(transport);
 
           const tools = await client.listTools();
-          expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
+          expect(tools.tools.map((tool) => tool.name).toSorted()).toStrictEqual([
             "eos_get_facts",
             "eos_get_running_config",
             "eos_get_server_info",
@@ -177,7 +177,7 @@ describe("packaged CLI smoke test", () => {
             "eos_traceroute"
           ]);
         } catch (error) {
-          throw new Error(`${error instanceof Error ? error.message : String(error)}\nSTDERR:\n${stderrOutput}`);
+          throw new Error(`${error instanceof Error ? error.message : String(error)}\nSTDERR:\n${stderrOutput}`, { cause: error });
         } finally {
           await client.close();
         }

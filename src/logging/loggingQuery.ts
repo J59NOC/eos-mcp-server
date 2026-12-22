@@ -43,8 +43,9 @@ export function buildLoggingQuery(options: BuildLoggingQueryOptions, limits: Bui
 }
 
 function normalizeLoggingSeverity(severity: string): LoggingSeverity {
-  if ((LOGGING_SEVERITIES as readonly string[]).includes(severity)) {
-    return severity as LoggingSeverity;
+  const knownSeverity = LOGGING_SEVERITIES.find((candidate) => candidate === severity);
+  if (knownSeverity !== undefined) {
+    return knownSeverity;
   }
 
   throw new AppError("logging_severity_invalid", `Unsupported logging severity: ${severity}`);

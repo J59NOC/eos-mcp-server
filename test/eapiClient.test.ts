@@ -7,7 +7,8 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { resolveEapiConnection } from "../src/connection/resolveConnection.js";
 import { EapiClient, EVENT_MONITOR_NOT_RUNNING_HINT } from "../src/eapi/client.js";
-import { FetchEapiTransport, type FetchLike } from "../src/eapi/transport.js";
+import { FetchEapiTransport } from "../src/eapi/transport.js";
+import type { FetchLike } from "../src/eapi/transport.js";
 import { buildConfig, buildConnection, buildHost, setTestPasswordEnv, echoRpcTransport } from "./helpers.js";
 
 describe("resolveEapiConnection", () => {
@@ -155,7 +156,7 @@ describe("resolveEapiConnection", () => {
   });
 
   it("rejects disallowed password env prefixes", () => {
-    process.env.BAD_PASSWORD = "secret";
+    process.env["BAD_PASSWORD"] = "secret";
 
     expect(() =>
       resolveEapiConnection(
@@ -193,11 +194,11 @@ describe("EapiClient", () => {
     expect(init?.headers).toMatchObject({
       "Content-Type": "application/json"
     });
-    expect(String((init?.headers as Record<string, string>).Authorization)).toMatch(/^Basic /);
+    expect(new Headers(init?.headers).get("Authorization")).toMatch(/^Basic /);
 
     const body = JSON.parse(String(init?.body));
     expect(body.method).toBe("runCmds");
-    expect(body.params.cmds).toEqual(["show version"]);
+    expect(body.params.cmds).toStrictEqual(["show version"]);
     expect(body.params.format).toBe("json");
   });
 
@@ -245,7 +246,7 @@ describe("EapiClient", () => {
     await client.runShowCommands(connection, ["show running-config"], "text", { enable: true });
 
     const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
-    expect(body.params.cmds).toEqual(["enable", "show running-config"]);
+    expect(body.params.cmds).toStrictEqual(["enable", "show running-config"]);
   });
 
   it("strips enable result entry from response when enable is true", async () => {
@@ -260,7 +261,7 @@ describe("EapiClient", () => {
     const connection = buildConnection();
 
     const result = await client.runShowCommands(connection, ["show running-config"], "text", { enable: true });
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       {
         command: "show running-config",
         output_format: "text",
@@ -282,7 +283,7 @@ describe("EapiClient", () => {
     const connection = buildConnection();
 
     const result = await client.runShowCommands(connection, ["show version"], "json", { includeRawEntries: true });
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       {
         command: "show version",
         output_format: "json",
@@ -313,7 +314,7 @@ describe("EapiClient", () => {
 
     const result = await client.runShowCommands(connection, ["show version"], "auto");
 
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       {
         command: "show version",
         output_format: "text",
@@ -427,7 +428,7 @@ describe("EapiClient", () => {
     await client.runShowCommands(connection, ["show version"], "json");
 
     const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
-    expect(body.params.cmds).toEqual(["show version"]);
+    expect(body.params.cmds).toStrictEqual(["show version"]);
   });
 
   it("maps per-request timeouts to a machine-readable AppError code", async () => {
@@ -454,7 +455,7 @@ describe("EapiClient", () => {
     const readFileSpy = vi.spyOn(fs, "readFile");
     let capturedOptions: https.RequestOptions | undefined;
     const requestSpy = vi.spyOn(https, "request").mockImplementation((_url, options, callback) => {
-      capturedOptions = options as https.RequestOptions;
+      capturedOptions = options;
       const request = new EventEmitter() as EventEmitter & {
         write: ReturnType<typeof vi.fn>;
         end: () => void;

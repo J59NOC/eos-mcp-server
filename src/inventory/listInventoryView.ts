@@ -1,7 +1,7 @@
 import type { InventoryModel } from "./types.js";
 
 export interface ListInventoryView {
-  hosts: Array<{
+  hosts: {
     inventory_hostname: string;
     resolved_endpoint: string;
     eligible: boolean;
@@ -10,15 +10,15 @@ export interface ListInventoryView {
     packet_capture_allowed: boolean;
     ineligibility_reasons: string[];
     group_memberships: string[];
-  }>;
-  groups: Array<{
+  }[];
+  groups: {
     name: string;
     actionable: boolean;
     eligible_host_count: number;
     ineligible_host_count: number;
     resolved_hosts: string[];
     children: string[];
-  }>;
+  }[];
 }
 
 export interface BuildListInventoryViewOptions {

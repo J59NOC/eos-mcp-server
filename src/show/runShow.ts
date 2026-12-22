@@ -6,13 +6,8 @@ import { isPrivilegedShowCommand } from "./privilegedShow.js";
 import type { EosCommandResult } from "../eapi/types.js";
 import type { EosDeviceReader } from "../connection/eosDeviceReader.js";
 import type { InventoryModel } from "../inventory/types.js";
-import {
-  buildDeviceSuccess,
-  readOperationLimits,
-  runTargetOperation,
-  type DeviceResult,
-  type TargetOperationResult
-} from "../operations/targetOperation.js";
+import { buildDeviceSuccess, readOperationLimits, runTargetOperation } from "../operations/targetOperation.js";
+import type { DeviceResult, TargetOperationResult } from "../operations/targetOperation.js";
 
 export interface RunShowOptions {
   target: string;
@@ -53,9 +48,9 @@ export async function runShow(
     operationName: "eos_run_show",
     ...readOperationLimits(config),
     ...(signal !== undefined ? { signal } : {}),
-    run: async (host, signal) => {
+    run: async (host, hostSignal) => {
       const deviceResults = await reader.runShowCommands(host, commands, deviceOutputFormat, {
-        signal,
+        signal: hostSignal,
         includeRawEntries: options.includeRaw === true,
         ...(isPrivilegedRequest ? { enable: true } : {})
       });

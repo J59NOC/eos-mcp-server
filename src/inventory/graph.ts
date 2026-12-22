@@ -22,7 +22,7 @@ export function resolveGroupHosts(
     }
   }
 
-  const resolved = [...hostNames].sort();
+  const resolved = [...hostNames].toSorted();
   memo.set(groupName, resolved);
   return resolved;
 }
@@ -86,7 +86,7 @@ export function buildGroupDepths(
       return 1;
     }
 
-    const depth = Math.max(...[...parents].map(getDepth)) + 1;
+    const depth = Math.max(...[...parents].map((parent) => getDepth(parent))) + 1;
     memo.set(groupName, depth);
     return depth;
   };
