@@ -10,7 +10,7 @@ import {
   type DeviceResult,
   type TargetOperationResult
 } from "../operations/targetOperation.js";
-import { readNumber, readString } from "../utils/value.js";
+import { isObject, readNumber, readString } from "../utils/value.js";
 
 export interface GetFactsOptions {
   target: string;
@@ -79,8 +79,8 @@ export async function getFacts(
 function extractPrimaryPayload(commandResults: EosCommandResult[]): Record<string, unknown> {
   const first = commandResults[0]?.output;
 
-  if (typeof first === "object" && first !== null) {
-    return first as Record<string, unknown>;
+  if (isObject(first)) {
+    return first;
   }
 
   throw new AppError("facts_payload_invalid", "Unexpected show version payload structure");

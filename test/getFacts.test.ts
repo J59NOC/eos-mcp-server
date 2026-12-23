@@ -53,6 +53,25 @@ describe("getFacts", () => {
     expect(result.results[0]?.facts?.eos_version).toBe("4.32.1F");
   });
 
+  it("fails the device when the show version payload is an array", async () => {
+    setTestPasswordEnv();
+    const inventoryPath = await writeTempInventory([
+      "hosts:",
+      "  leaf1:",
+      "    ansible_host: 10.0.0.11",
+      "    ansible_network_os: eos"
+    ]);
+    const model = await loadInventoryModel(inventoryPath);
+    const runner = {
+      runShowCommands: mockRunShowCommands(async () => [{ command: "show version", output_format: "json", output: [] }])
+    };
+
+    const result = await getFacts(model, buildConfig(), { target: "leaf1", include_raw: false }, runner);
+
+    expect(result.summary.success_count).toBe(0);
+    expect(result.results[0]).toMatchObject({ status: "failed", error_code: "facts_payload_invalid" });
+  });
+
   it("can include raw/debug payloads when requested", async () => {
     setTestPasswordEnv();
     const inventoryPath = await writeTempInventory([
