@@ -110,6 +110,8 @@ export class NodeHttpsEapiTransport implements EapiTransport {
 
             chunks.push(buffer);
           });
+          // Once a response has started, a lost connection is reported here, not on the request.
+          response.on("error", rejectOnce);
           response.on("end", () => {
             if (settled) {
               return;

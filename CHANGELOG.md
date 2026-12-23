@@ -7,6 +7,7 @@
 - Internal: builds with TypeScript 7 and `@types/node` 26, and tests with Vitest 5.
 - Internal: `npm run lint` now runs Oxlint with every rule on unless `.oxlintrc.json` gives a reason, and the TypeScript config enables the remaining strictness flags.
 - `eos_get_facts` now fails with `facts_payload_invalid` when `show version` returns an array, instead of reporting success without facts. The unsupported inventory version error shows the value as JSON.
+- Fixes eAPI requests that never settled when the connection dropped after part of a response had arrived. Each one kept its per-device eAPI slot, so `deviceConcurrency` such drops blocked every later request to that device until restart. They now fail with `eapi_transport_error`.
 
 ## 0.14.0-beta
 
