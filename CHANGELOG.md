@@ -4,6 +4,7 @@
 
 - **Breaking change:** Node.js 26 or later is now required (previously 24). CI and the release workflow run on Node 26 only.
 - Upgrades the runtime dependencies to Zod 4, `@modelcontextprotocol/sdk` 1.32 and `yaml` 2.9, and refreshes transitive dependencies with known advisories. Zod's built-in validation messages are worded differently; the unknown-field guidance of `eos_ping`, `eos_traceroute` and `eos_packet_capture` is unchanged. Integer tool inputs now advertise a `maximum` of 9007199254740991.
+- Internal: the release workflow checks that the tag matches the package version before publishing.
 - Internal: builds with TypeScript 7 and `@types/node` 26, and tests with Vitest 5.
 - Internal: `npm run lint` now runs Oxlint with every rule on unless `.oxlintrc.json` gives a reason, and the TypeScript config enables the remaining strictness flags.
 - Fixes eAPI requests that never settled when the connection dropped after part of a response had arrived. Each one kept its per-device eAPI slot, so `deviceConcurrency` such drops blocked every later request to that device until restart. They now fail with `eapi_transport_error`.
