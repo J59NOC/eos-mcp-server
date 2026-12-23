@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PRIVILEGED_SHOW_COMMANDS } from "../show/privilegedShow.js";
-import { diagnosticsConfigSchema } from "./diagnostics.js";
+import { MAX_TIMER_MS, diagnosticsConfigSchema } from "./diagnostics.js";
 
 const eapiVersionSchema = z.union([z.literal(1), z.literal("latest")]);
 /** A subset of the built-in Privileged Show Commands: operators may narrow the list, never widen it (ADR 0011). */
@@ -16,8 +16,8 @@ export const serverConfigFileSchema = z
     actor: z.string().min(1).optional(),
     logFile: z.string().min(1).optional(),
     caFile: z.string().min(1).optional(),
-    readTimeoutMs: z.number().int().positive().optional(),
-    overallOperationTimeoutMs: z.number().int().positive().optional(),
+    readTimeoutMs: z.number().int().positive().max(MAX_TIMER_MS).optional(),
+    overallOperationTimeoutMs: z.number().int().positive().max(MAX_TIMER_MS).optional(),
     deviceConcurrency: z.number().int().positive().optional(),
     readFanOut: z.number().int().positive().optional(),
     maxReadTargets: z.number().int().positive().optional(),
@@ -46,8 +46,8 @@ export const resolvedServerConfigSchema = z
     actor: z.string().min(1).optional(),
     logFile: z.string().min(1).optional(),
     caFile: z.string().min(1).optional(),
-    readTimeoutMs: z.number().int().positive().default(10_000),
-    overallOperationTimeoutMs: z.number().int().positive().optional(),
+    readTimeoutMs: z.number().int().positive().max(MAX_TIMER_MS).default(10_000),
+    overallOperationTimeoutMs: z.number().int().positive().max(MAX_TIMER_MS).optional(),
     /** eAPI slots one host may hold across all calls, reads and diagnostics (ADR 0009). */
     deviceConcurrency: z.number().int().positive().default(3),
     /** Hosts one read call contacts at once. */
