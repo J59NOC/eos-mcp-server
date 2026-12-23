@@ -3,7 +3,15 @@ name: CI
 on:
   push:
     branches: [main]
+    # Nothing in CI reads these files. The tests do read example-inventories/, so it is not listed.
+    paths-ignore: &untested-paths
+      - "**/*.md"
+      - "skills/**"
+      - "example-claude/**"
+      - "example-codex/**"
+      - LICENSE
   pull_request:
+    paths-ignore: *untested-paths
   workflow_dispatch:
   # The release workflow runs these checks before publishing.
   workflow_call:
