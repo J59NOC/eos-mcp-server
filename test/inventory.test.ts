@@ -127,6 +127,32 @@ describe("inventory validation", () => {
     expect(result.errors.some((error) => error.message.includes("badkey"))).toBe(true);
   });
 
+  const bareMention = ["    BARE:", "      hosts:", "        leaf1:"];
+  const definitionWithVars = (group: string, address: string) => [`    ${group}:`, "      hosts:", "        leaf1:", `          ansible_host: ${address}`];
+
+  it.each([
+    { order: "before", groups: [...bareMention, ...definitionWithVars("DEFINED", "10.0.0.1")] },
+    { order: "after", groups: [...definitionWithVars("DEFINED", "10.0.0.1"), ...bareMention] }
+  ])("accepts a canonical host listed without vars $order its definition", async ({ groups }) => {
+    const filePath = await writeTempInventory(["all:", "  vars:", "    ansible_network_os: eos", "  children:", ...groups]);
+
+    const model = await loadInventoryModel(filePath);
+    expect(model.hostMap.get("leaf1")?.resolvedEndpoint).toBe("10.0.0.1");
+    expect(model.hostMap.get("leaf1")?.groupMemberships).toEqual(["BARE", "DEFINED"]);
+  });
+
+  it("rejects a canonical host defined with vars in two groups, even after a mention without vars", async () => {
+    const filePath = await writeTempInventory([
+      "all:", "  vars:", "    ansible_network_os: eos", "  children:",
+      ...bareMention, ...definitionWithVars("FIRST", "10.0.0.1"), ...definitionWithVars("SECOND", "10.0.0.2")
+    ]);
+
+    const result = await validateInventory(filePath);
+    expect(result.errors.map(({ code, path }) => ({ code, path }))).toEqual([
+      { code: "inventory_host_duplicate_definition", path: "SECOND.hosts.leaf1" }
+    ]);
+  });
+
   it("preserves hosts when a canonical group is referenced under multiple parents with null body", async () => {
     process.env.EOS_MCP_PASSWORD = "secret";
     const filePath = await writeTempInventory([
