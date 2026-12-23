@@ -183,6 +183,7 @@ defaultConnection:
 Supported config fields:
 
 - `inventory`
+- `http.host`, `http.port` — serve [Streamable HTTP](#streamable-http) instead of stdio
 - `actor`
 - `logFile`
 - `caFile`
@@ -258,6 +259,24 @@ Or use a [server config file](#server-config-file) if you want to set additional
 ```
 
 If you built the project locally instead, use `"command": "node"` and put `/absolute/path/to/eos-mcp-server/dist/index.js` first in `args`, in place of `-y` and the package name.
+
+### Streamable HTTP
+
+To serve clients over the network, for example behind an MCP gateway, add an `http` section to the [server config file](#server-config-file):
+
+```yaml
+inventory: ./inventory.yml
+http:
+  host: 127.0.0.1 # default
+  port: 8003
+```
+
+```bash
+export MCP_AUTH_TOKEN="$(openssl rand -hex 32)"
+eos-mcp-server serve --config eos-mcp-server.yml
+```
+
+The server then listens at `http://127.0.0.1:8003/mcp` instead of using stdio. Every request must send `Authorization: Bearer <token>`; the server does not start unless `MCP_AUTH_TOKEN` holds at least 32 characters. The token grants every tool, so per-user permissions belong in the gateway. The listener is plain HTTP: keep it on a trusted network and restrict who can reach the port. Run one process for all clients, since the per-device limits are counted per process. See [ADR 0014](docs/adr/0014-stateless-streamable-http.md).
 
 ### Claude Code
 
@@ -565,7 +584,7 @@ If no subcommand is provided, the CLI defaults to `serve`. These examples use th
 
 ### `serve`
 
-Start the MCP server over stdio.
+Start the MCP server over stdio, or over [Streamable HTTP](#streamable-http) when the config file has an `http` section.
 
 ```bash
 eos-mcp-server serve --inventory inventory.yml

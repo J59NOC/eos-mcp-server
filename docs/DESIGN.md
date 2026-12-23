@@ -2,7 +2,7 @@
 
 ## Scope
 
-EOS MCP Server is an ESM TypeScript MCP server that provides inventory-scoped, read-only access to Arista EOS devices over eAPI (HTTPS). It runs over stdio MCP transport and is permanently read-only: the implementation exposes operational inspection and diagnostics only, and never exposes configuration-changing operations.
+EOS MCP Server is an ESM TypeScript MCP server that provides inventory-scoped, read-only access to Arista EOS devices over eAPI (HTTPS). It runs over the stdio MCP transport, or over stateless Streamable HTTP when configured ([ADR 0014](adr/0014-stateless-streamable-http.md)), and is permanently read-only: the implementation exposes operational inspection and diagnostics only, and never exposes configuration-changing operations.
 
 ## Tool surface
 

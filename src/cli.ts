@@ -171,7 +171,8 @@ Run '${APP_NAME} <command> --help' for command-specific options.`;
 
 const HELP_SERVE = `Usage: ${APP_NAME} serve [options]
 
-Start the MCP server over stdio.
+Start the MCP server over stdio, or over Streamable HTTP when the
+config file has an http section (bearer token in MCP_AUTH_TOKEN).
 
 Options:
   --config <path>       Path to server config YAML file
