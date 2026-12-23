@@ -19,7 +19,7 @@ describe("per-device diagnostic concurrency", () => {
     const executor = new DiagnosticExecutor(await loadSwitchesModel(), config, runner, buildEapiSlots(config));
     const running = executor.execute(ping("switches", ["127.0.0.1", "127.0.0.2"]));
     await vi.advanceTimersByTimeAsync(0);
-    expect(dispatched.map((execution) => execution.hostname)).toEqual(["leaf1", "leaf2"]);
+    expect(dispatched.map((execution) => execution.hostname)).toStrictEqual(["leaf1", "leaf2"]);
     expect(executor.getCapacity()).toMatchObject({
       limit: 4, device_limit: 1, available_count: 2, active_count: 2, uncertain_count: 0, queued_count: 2,
       devices: [
@@ -33,7 +33,7 @@ describe("per-device diagnostic concurrency", () => {
     expect(dispatched).toHaveLength(4);
     dispatched[2]?.settle();
     dispatched[3]?.settle();
-    expect((await running).summary).toEqual({ total_count: 4, success_count: 4, failed_count: 0 });
+    expect((await running).summary).toStrictEqual({ total_count: 4, success_count: 4, failed_count: 0 });
     expect(executor.getCapacity()).toMatchObject({ available_count: 4, active_count: 0, queued_count: 0, devices: [] });
   });
 
@@ -50,7 +50,7 @@ describe("per-device diagnostic concurrency", () => {
     const healthy = executor.execute(ping("leaf2"));
     const blocked = executor.execute(ping("leaf1"));
     await vi.advanceTimersByTimeAsync(0);
-    expect(dispatched.map((execution) => execution.hostname)).toEqual(["leaf1", "leaf2"]);
+    expect(dispatched.map((execution) => execution.hostname)).toStrictEqual(["leaf1", "leaf2"]);
     dispatched[1]?.settle();
     expect((await healthy).summary.success_count).toBe(1);
     expect(executor.getCapacity()).toMatchObject({
@@ -73,7 +73,7 @@ describe("per-device diagnostic concurrency", () => {
     const first = executor.execute(ping("leaf1"));
     const second = executor.execute(ping("leaf2"));
     await vi.advanceTimersByTimeAsync(0);
-    expect(dispatched.map((execution) => execution.hostname)).toEqual(["leaf1"]);
+    expect(dispatched.map((execution) => execution.hostname)).toStrictEqual(["leaf1"]);
     expect(executor.getCapacity()).toMatchObject({
       available_count: 0, queued_count: 1,
       devices: [
@@ -84,7 +84,7 @@ describe("per-device diagnostic concurrency", () => {
     dispatched[0]?.settle();
     await first;
     await vi.advanceTimersByTimeAsync(0);
-    expect(dispatched.map((execution) => execution.hostname)).toEqual(["leaf1", "leaf2"]);
+    expect(dispatched.map((execution) => execution.hostname)).toStrictEqual(["leaf1", "leaf2"]);
     dispatched[1]?.settle();
     expect((await second).summary.success_count).toBe(1);
   });
@@ -106,7 +106,7 @@ describe("per-device diagnostic concurrency", () => {
     dispatched[1]?.settle();
     await holdingLeaf2;
     await vi.advanceTimersByTimeAsync(0);
-    expect(dispatched.map((execution) => execution.hostname)).toEqual(["leaf1", "leaf2", "leaf2"]);
+    expect(dispatched.map((execution) => execution.hostname)).toStrictEqual(["leaf1", "leaf2", "leaf2"]);
     dispatched[2]?.settle();
     dispatched[0]?.settle();
     await Promise.all([holdingLeaf1, waitingOnLeaf2]);
@@ -128,7 +128,7 @@ describe("per-device diagnostic concurrency", () => {
     const cancelledRejection = expect(cancelledWaiter).rejects.toMatchObject({ code: "operation_aborted" });
     const laterWaiter = executor.execute(ping("leaf1"));
     await vi.advanceTimersByTimeAsync(0);
-    expect(executor.getCapacity().devices).toEqual([
+    expect(executor.getCapacity().devices).toStrictEqual([
       { inventory_hostname: "leaf1", available_count: 0, active_count: 1, uncertain_count: 0, queued_count: 2, read_active_count: 0, read_queued_count: 0,
         kinds: { ping: { active_count: 1, uncertain_count: 0, queued_count: 2 } } }
     ]);
@@ -159,7 +159,7 @@ describe("per-device diagnostic concurrency", () => {
     expect(dispatched).toHaveLength(1);
     expect(executor.getCapacity()).toMatchObject({ available_count: 0, uncertain_count: 1, queued_count: 1 });
     await vi.advanceTimersByTimeAsync(1);
-    expect(dispatched.map((execution) => execution.hostname)).toEqual(["leaf1", "leaf2"]);
+    expect(dispatched.map((execution) => execution.hostname)).toStrictEqual(["leaf1", "leaf2"]);
     dispatched[1]?.settle();
     expect((await waitingOnLeaf2).summary.success_count).toBe(1);
   });

@@ -25,12 +25,21 @@ const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
 const installedBinName = process.platform === "win32" ? "eos-mcp-server.cmd" : "eos-mcp-server";
 
+// Node refuses to start the .cmd files npm and the installed package use on Windows without a shell, and does not quote
+// arguments given alongside `shell`, so the command line is built here. Only parts that need quotes get them: cmd.exe
+// gives a quoted "npm.cmd" found through PATH the wrong %~dp0, and npm then looks for itself in the current directory.
+function toShellCommand(command: string, args: string[]): string {
+  return [command, ...args].map((part) => (/^[\w.:\\/=-]+$/.test(part) ? part : `"${part}"`)).join(" ");
+}
+
 function runCommand(command: string, args: string[], cwd: string, timeoutMs = 60_000): Promise<CommandResult> {
   return new Promise((resolve, reject) => {
+    const useShell = process.platform === "win32";
     execFile(
-      command,
-      args,
+      useShell ? toShellCommand(command, args) : command,
+      useShell ? [] : args,
       {
+        shell: useShell,
         cwd,
         encoding: "utf8",
         env: {
@@ -164,7 +173,7 @@ describe("packaged CLI smoke test", () => {
           await client.connect(transport);
 
           const tools = await client.listTools();
-          expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
+          expect(tools.tools.map((tool) => tool.name).toSorted()).toStrictEqual([
             "eos_get_facts",
             "eos_get_running_config",
             "eos_get_server_info",
@@ -177,7 +186,7 @@ describe("packaged CLI smoke test", () => {
             "eos_traceroute"
           ]);
         } catch (error) {
-          throw new Error(`${error instanceof Error ? error.message : String(error)}\nSTDERR:\n${stderrOutput}`);
+          throw new Error(`${error instanceof Error ? error.message : String(error)}\nSTDERR:\n${stderrOutput}`, { cause: error });
         } finally {
           await client.close();
         }

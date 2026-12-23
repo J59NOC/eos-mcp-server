@@ -3,14 +3,9 @@ import type { ResolvedServerConfig } from "../config/schema.js";
 import type { EosCommandResult } from "../eapi/types.js";
 import type { EosDeviceReader } from "../connection/eosDeviceReader.js";
 import type { InventoryModel } from "../inventory/types.js";
-import {
-  buildDeviceSuccess,
-  readOperationLimits,
-  runTargetOperation,
-  type DeviceResult,
-  type TargetOperationResult
-} from "../operations/targetOperation.js";
-import { readNumber, readString } from "../utils/value.js";
+import { buildDeviceSuccess, readOperationLimits, runTargetOperation } from "../operations/targetOperation.js";
+import type { DeviceResult, TargetOperationResult } from "../operations/targetOperation.js";
+import { isObject, readNumber, readString } from "../utils/value.js";
 
 export interface GetFactsOptions {
   target: string;
@@ -44,19 +39,19 @@ export async function getFacts(
     operationName: "eos_get_facts",
     ...readOperationLimits(config),
     ...(signal !== undefined ? { signal } : {}),
-    run: async (host, signal) => {
+    run: async (host, hostSignal) => {
       const commandResults = await reader.runShowCommands(host, ["show version"], "json", {
-        signal,
+        signal: hostSignal,
         includeRawEntries: options.include_raw
       });
       const versionPayload = extractPrimaryPayload(commandResults);
 
-      const factDeviceHostname = readString(versionPayload.hostname);
-      const factModel = readString(versionPayload.modelName);
-      const factSerialNumber = readString(versionPayload.serialNumber);
-      const factEosVersion = readString(versionPayload.version);
-      const factUptime = readNumber(versionPayload.uptime);
-      const factSystemMac = readString(versionPayload.systemMacAddress);
+      const factDeviceHostname = readString(versionPayload["hostname"]);
+      const factModel = readString(versionPayload["modelName"]);
+      const factSerialNumber = readString(versionPayload["serialNumber"]);
+      const factEosVersion = readString(versionPayload["version"]);
+      const factUptime = readNumber(versionPayload["uptime"]);
+      const factSystemMac = readString(versionPayload["systemMacAddress"]);
 
       return [buildDeviceSuccess(host, {
         facts: {
@@ -79,8 +74,8 @@ export async function getFacts(
 function extractPrimaryPayload(commandResults: EosCommandResult[]): Record<string, unknown> {
   const first = commandResults[0]?.output;
 
-  if (typeof first === "object" && first !== null) {
-    return first as Record<string, unknown>;
+  if (isObject(first)) {
+    return first;
   }
 
   throw new AppError("facts_payload_invalid", "Unexpected show version payload structure");

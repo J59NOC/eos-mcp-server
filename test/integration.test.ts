@@ -1,7 +1,8 @@
 import net from "node:net";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getRunningConfig } from "../src/configuration/getRunningConfig.js";
-import { EapiDeviceReader, type EosDeviceReader } from "../src/connection/eosDeviceReader.js";
+import { EapiDeviceReader } from "../src/connection/eosDeviceReader.js";
+import type { EosDeviceReader } from "../src/connection/eosDeviceReader.js";
 import { EapiClient } from "../src/eapi/client.js";
 import { getFacts } from "../src/facts/getFacts.js";
 import { loadInventoryModel } from "../src/inventory/loadInventory.js";
@@ -13,7 +14,7 @@ import type { ResolvedServerConfig } from "../src/config/schema.js";
 import { buildConfig, buildEapiSlots, writeTempInventory } from "./helpers.js";
 
 // Match clab/testlab.clab.yaml (prefix: ""); allow older prefixed labs explicitly.
-const LAB_PREFIX = process.env.EOS_MCP_TEST_PREFIX ?? "";
+const LAB_PREFIX = process.env["EOS_MCP_TEST_PREFIX"] ?? "";
 const HOST_NAMES = [
   `${LAB_PREFIX}node1-1`,
   `${LAB_PREFIX}node1-2`,
@@ -28,7 +29,7 @@ const SINGLE_HOST = HOST_NAMES[0];
 const GROUP_NAME = "arista_ceos";
 const TOTAL_HOSTS = HOST_NAMES.length;
 
-const INTEGRATION = process.env.INTEGRATION === "1";
+const INTEGRATION = process.env["INTEGRATION"] === "1";
 
 function tcpProbe(host: string, port: number, timeoutMs: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -54,7 +55,7 @@ describe.runIf(INTEGRATION)("integration: EOS read-path tools", () => {
   let runner: EosDeviceReader;
 
   beforeAll(async () => {
-    const reachable = await tcpProbe(SINGLE_HOST, 443, 5_000);
+    const reachable = await tcpProbe(SINGLE_HOST, 443, 5000);
     if (!reachable) {
       throw new Error(
         `clab device ${SINGLE_HOST} unreachable by hostname at ${SINGLE_HOST}:443 -- is containerlab running and are clab hostnames resolvable?`
@@ -84,7 +85,7 @@ describe.runIf(INTEGRATION)("integration: EOS read-path tools", () => {
 
     expect(result.target).toBe(SINGLE_HOST);
     expect(result.target_type).toBe("host");
-    expect(result.resolved_devices).toEqual([SINGLE_HOST]);
+    expect(result.resolved_devices).toStrictEqual([SINGLE_HOST]);
     expect(result.summary.total_count).toBe(1);
     expect(result.summary.success_count).toBe(1);
     expect(result.summary.failed_count).toBe(0);
@@ -128,7 +129,7 @@ describe.runIf(INTEGRATION)("integration: EOS read-path tools", () => {
     const commandResults = deviceResult?.command_results;
     expect(commandResults).toHaveLength(1);
     expect(commandResults?.[0]?.command).toBe("show version");
-    expect(typeof (commandResults?.[0]?.output as Record<string, unknown>)?.version).toBe("string");
+    expect(commandResults?.[0]?.output).toHaveProperty("version", expect.any(String));
   }, 30_000);
 
   it("runs show version in text format on a single host", async () => {
@@ -164,7 +165,7 @@ describe.runIf(INTEGRATION)("integration: EOS read-path tools", () => {
     const commandResult = deviceResult?.command_results?.[0];
     expect(commandResult?.command).toBe("show logging threshold warnings 10");
     expect(commandResult?.output_format).toBe("text");
-    expect(typeof commandResult?.output).toBe("string");
+    expect(commandResult?.output).toBeTypeOf("string");
   }, 30_000);
 
   it("runs multiple show commands on a single host", async () => {
@@ -197,7 +198,7 @@ describe.runIf(INTEGRATION)("integration: EOS read-path tools", () => {
     expect(result.target_type).toBe("host");
     expect(result.minimum_severity).toBe("warnings");
     expect(result.message_count).toBe(10);
-    expect(result.resolved_devices).toEqual([SINGLE_HOST]);
+    expect(result.resolved_devices).toStrictEqual([SINGLE_HOST]);
     expect(result.summary.total_count).toBe(1);
     expect(result.summary.success_count).toBe(1);
     expect(result.summary.failed_count).toBe(0);
@@ -207,7 +208,7 @@ describe.runIf(INTEGRATION)("integration: EOS read-path tools", () => {
     expect(deviceResult?.inventory_hostname).toBe(SINGLE_HOST);
     expect(deviceResult?.resolved_endpoint).toBe(SINGLE_HOST);
     expect(deviceResult?.command).toBe("show logging threshold warnings 10");
-    expect(typeof deviceResult?.log_text).toBe("string");
+    expect(deviceResult?.log_text).toBeTypeOf("string");
   }, 30_000);
 
   it("gets facts for a single host", async () => {
@@ -226,10 +227,10 @@ describe.runIf(INTEGRATION)("integration: EOS read-path tools", () => {
 
     const facts = deviceResult!.facts!;
     expect(facts.inventory_hostname).toBe(SINGLE_HOST);
-    expect(typeof facts.eos_version).toBe("string");
+    expect(facts.eos_version).toBeTypeOf("string");
     expect((facts.eos_version as string).length).toBeGreaterThan(0);
-    expect(typeof facts.model).toBe("string");
-    expect(typeof facts.system_mac).toBe("string");
+    expect(facts.model).toBeTypeOf("string");
+    expect(facts.system_mac).toBeTypeOf("string");
     expect(deviceResult?.command_results).toBeUndefined();
   }, 30_000);
 
@@ -255,8 +256,8 @@ describe.runIf(INTEGRATION)("integration: EOS read-path tools", () => {
 
     const deviceResult = result.results[0];
     expect(deviceResult?.status).toBe("success");
-    expect(typeof deviceResult?.config_text).toBe("string");
-    expect((deviceResult?.config_text as string).length).toBeGreaterThan(0);
+    expect(deviceResult?.config_text).toBeTypeOf("string");
+    expect(deviceResult?.config_text).not.toBe("");
     expect(deviceResult?.config_text).toMatch(/hostname/i);
   }, 30_000);
 
@@ -270,14 +271,14 @@ describe.runIf(INTEGRATION)("integration: EOS read-path tools", () => {
 
     expect(result.section_requested).toBe("hostname");
     expect(result.results[0]?.status).toBe("success");
-    expect(typeof result.results[0]?.config_text).toBe("string");
+    expect(result.results[0]?.config_text).toBeTypeOf("string");
   }, 30_000);
 
   it("rejects group running config without a section", async () => {
     await expect(
       getRunningConfig(model, config, { target: GROUP_NAME }, runner)
     ).rejects.toThrow(/section/i);
-  }, 5_000);
+  }, 5000);
 
   describe("event monitor (ADR 0011)", () => {
     async function eventMonitorRunning(): Promise<boolean> {
@@ -289,7 +290,7 @@ describe.runIf(INTEGRATION)("integration: EOS read-path tools", () => {
       );
       const statusText = statusResult.results[0]?.command_results?.[0]?.output;
       if (typeof statusText !== "string") {
-        throw new Error("expected text output from show event-monitor status");
+        throw new TypeError("expected text output from show event-monitor status");
       }
       return !statusText.includes("event-monitor not running");
     }
@@ -306,7 +307,7 @@ describe.runIf(INTEGRATION)("integration: EOS read-path tools", () => {
       for (const deviceResult of result.results) {
         expect(deviceResult.actual_output_format).toBe("text");
         expect(deviceResult.command_results?.[0]).toMatchObject({ privileged: true });
-        expect(deviceResult.command_results?.[0]?.output).toEqual(expect.stringContaining("Event Name"));
+        expect(deviceResult.command_results?.[0]?.output).toStrictEqual(expect.stringContaining("Event Name"));
       }
     }, 60_000);
 
@@ -349,7 +350,7 @@ describe.runIf(INTEGRATION)("integration: EOS read-path tools", () => {
       await expect(
         runShow(model, config, { target: SINGLE_HOST, commands: [command], outputFormat: "text" }, runner)
       ).rejects.toMatchObject({ code: expectedCode });
-    }, 5_000);
+    }, 5000);
   });
 
   it("rejects non-show commands", async () => {
@@ -361,5 +362,5 @@ describe.runIf(INTEGRATION)("integration: EOS read-path tools", () => {
         runner
       )
     ).rejects.toThrow(/show/i);
-  }, 5_000);
+  }, 5000);
 });

@@ -60,7 +60,8 @@ export interface InventoryInspection {
 }
 
 export async function validateInventory(inventoryPath: string): Promise<InventoryValidationResult> {
-  return (await inspectInventory(inventoryPath)).validation;
+  const { validation } = await inspectInventory(inventoryPath);
+  return validation;
 }
 
 export async function inspectInventory(inventoryPath: string): Promise<InventoryInspection> {

@@ -11,13 +11,9 @@ describe("error taxonomy", () => {
   describe("inventory errors", () => {
     it("uses inventory_validation_failed code for invalid inventory", async () => {
       const inventoryPath = await writeTempInventory(["not: a: valid: inventory: file"]);
-      try {
-        await loadInventoryModel(inventoryPath);
-        expect.fail("should have thrown");
-      } catch (error) {
-        expect(error).toBeInstanceOf(AppError);
-        expect((error as AppError).code).toMatch(/^inventory_/);
-      }
+      const failure = loadInventoryModel(inventoryPath);
+      await expect(failure).rejects.toBeInstanceOf(AppError);
+      await expect(failure).rejects.toMatchObject({ code: expect.stringMatching(/^inventory_/) });
     });
   });
 
@@ -33,8 +29,7 @@ describe("error taxonomy", () => {
         ])
       );
 
-      try {
-        await runShow(
+      const failure = runShow(
           model,
           buildConfig({
             defaultConnection: { ansibleUser: "admin", mcpPasswordEnv: "EOS_MCP_PASSWORD" }
@@ -42,11 +37,8 @@ describe("error taxonomy", () => {
           { target: "leaf1", commands: ["configure terminal"], outputFormat: "auto" },
           { runShowCommands: vi.fn() }
         );
-        expect.fail("should have thrown");
-      } catch (error) {
-        expect(error).toBeInstanceOf(AppError);
-        expect((error as AppError).code).toBe("show_command_invalid");
-      }
+      await expect(failure).rejects.toBeInstanceOf(AppError);
+      await expect(failure).rejects.toMatchObject({ code: "show_command_invalid" });
     });
 
     it("uses read_target_limit_exceeded code when exceeding maxReadTargets", async () => {
@@ -66,8 +58,7 @@ describe("error taxonomy", () => {
         ])
       );
 
-      try {
-        await runShow(
+      const failure = runShow(
           model,
           buildConfig({
             maxReadTargets: 1,
@@ -76,11 +67,8 @@ describe("error taxonomy", () => {
           { target: "leafs", commands: ["show version"], outputFormat: "auto" },
           { runShowCommands: vi.fn() }
         );
-        expect.fail("should have thrown");
-      } catch (error) {
-        expect(error).toBeInstanceOf(AppError);
-        expect((error as AppError).code).toBe("read_target_limit_exceeded");
-      }
+      await expect(failure).rejects.toBeInstanceOf(AppError);
+      await expect(failure).rejects.toMatchObject({ code: "read_target_limit_exceeded" });
     });
 
     it("uses show_command_limit_exceeded code when exceeding maxShowCommandsPerRequest", async () => {
@@ -94,8 +82,7 @@ describe("error taxonomy", () => {
         ])
       );
 
-      try {
-        await runShow(
+      const failure = runShow(
           model,
           buildConfig({
             maxShowCommandsPerRequest: 1,
@@ -104,11 +91,8 @@ describe("error taxonomy", () => {
           { target: "leaf1", commands: ["show version", "show hostname"], outputFormat: "auto" },
           { runShowCommands: vi.fn() }
         );
-        expect.fail("should have thrown");
-      } catch (error) {
-        expect(error).toBeInstanceOf(AppError);
-        expect((error as AppError).code).toBe("show_command_limit_exceeded");
-      }
+      await expect(failure).rejects.toBeInstanceOf(AppError);
+      await expect(failure).rejects.toMatchObject({ code: "show_command_limit_exceeded" });
     });
 
     it("uses response_size_exceeded code with details when response is too large", async () => {
@@ -122,8 +106,7 @@ describe("error taxonomy", () => {
         ])
       );
 
-      try {
-        await runShow(
+      const failure = runShow(
           model,
           buildConfig({
             maxResponseSizeBytes: 100,
@@ -136,15 +119,8 @@ describe("error taxonomy", () => {
             ])
           }
         );
-        expect.fail("should have thrown");
-      } catch (error) {
-        expect(error).toBeInstanceOf(AppError);
-        const appError = error as AppError;
-        expect(appError.code).toBe("response_size_exceeded");
-        expect(appError.details).toBeDefined();
-        expect(appError.details!.guidance).toBeDefined();
-        expect(appError.details!.responseSizeBytes).toBeGreaterThan(100);
-      }
+      await expect(failure).rejects.toBeInstanceOf(AppError);
+      await expect(failure).rejects.toMatchObject({ code: "response_size_exceeded", details: { guidance: expect.any(String), responseSizeBytes: expect.toSatisfy((size: number) => size > 100) } });
     });
 
     it("preserves per-device AppError codes from connection resolution", async () => {

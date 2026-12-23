@@ -91,7 +91,12 @@ Read-only tools are implemented and tested. The product boundary is permanent: c
 
 ## TypeScript Strictness
 
-The config enables `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
+The config enables `strict` and every further strictness flag that does not need hand-written declarations, including `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature` and `erasableSyntaxOnly`.
 
 - Always handle possibly missing array elements explicitly.
 - Do not conflate `undefined` with absent optional properties.
+- Read index-signature values with brackets (`vars["ansible_user"]`), and declare class fields instead of constructor parameter properties.
+
+## Linting
+
+`npm run lint` runs Oxlint with every rule on, plus the static policy. Fix findings in code; suppress one line with a named rule and a reason only when the code cannot change. See "Linting" in `docs/DEVELOPMENT.md`.

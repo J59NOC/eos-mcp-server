@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AppError } from "../src/core/errors.js";
 import { diagnosticsConfigSchema } from "../src/config/diagnostics.js";
 import { pingDiagnostic, buildPingCommand, parsePingOutput, preparePing } from "../src/diagnostics/ping.js";
 
@@ -21,7 +22,7 @@ describe("ping validation and command compilation", () => {
   });
 
   it.each([
-    "example.com repeat 5", "a_b.com", "-leaf.example.com", "leaf-.example.com", "a..b", ".example.com", "..", "", "x".repeat(64) + ".com",
+    "example.com repeat 5", "a_b.com", "-leaf.example.com", "leaf-.example.com", "a..b", ".example.com", "..", "", `${"x".repeat(64)}.com`,
     `${"a".repeat(63)}.${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(63)}.com`, "exa;mple.com", "example.com\n", "exämple.com", "[::1]"
   ])("rejects invalid host name %j", (destination) => {
     expect(() => preparePing({ kind: "ping", destination }, settings)).toThrow(expect.objectContaining({ code: "diagnostic_address_invalid" }));
@@ -39,7 +40,7 @@ describe("ping validation and command compilation", () => {
     expect(preparePing({ kind: "ping", destination }, settings).addressFamily).toBe(4);
   });
 
-  it.each(["leaf1", "example.com", "example.com.", "Leaf-1.Example.COM", "a1", "x".repeat(63) + ".com", `${"a".repeat(63)}.${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(61)}`])(
+  it.each(["leaf1", "example.com", "example.com.", "Leaf-1.Example.COM", "a1", `${"x".repeat(63)}.com`, `${"a".repeat(63)}.${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(61)}`])(
     "accepts host name %s without applying address restrictions", (destination) => {
       expect(preparePing({ kind: "ping", destination }, settings).addressFamily).toBe(4);
     });
@@ -82,7 +83,7 @@ describe("ping validation and command compilation", () => {
     expect(pingDiagnostic.prepare({ kind: "ping", destinations: ["localhost", "127.0.0.1", "localhost.localdomain"] }, settings).executions).toHaveLength(3);
   });
 
-  it.each([0, -1, 1.5, 11, NaN, Infinity])("rejects invalid packet count %s", (count) => {
+  it.each([0, -1, 1.5, 11, Number.NaN, Infinity])("rejects invalid packet count %s", (count) => {
     expect(() => preparePing({ kind: "ping", destination: "127.0.0.1", count }, settings)).toThrow(expect.objectContaining({ code: "diagnostic_count_invalid" }));
   });
 
@@ -92,7 +93,7 @@ describe("ping validation and command compilation", () => {
 
   it("rejects source address injection and family mismatches", () => {
     expect(() => preparePing({ kind: "ping", destination: "::1", source: "127.0.0.1" }, settings)).toThrow(expect.objectContaining({ code: "diagnostic_source_invalid" }));
-    expect(() => preparePing({ kind: "ping", destination: "::1", source: "::1 source x" }, settings)).toThrow();
+    expect(() => preparePing({ kind: "ping", destination: "::1", source: "::1 source x" }, settings)).toThrow(expect.objectContaining({ code: "diagnostic_address_invalid" }));
   });
 
   it("builds explicit bounded IPv4/IPv6 commands with fixed pacing and size", () => {
@@ -111,11 +112,11 @@ describe("ping validation and command compilation", () => {
 
 describe("ping output interpretation", () => {
   it.each([[3, "reachable"], [1, "partial"], [0, "unreachable"]])("reports %s replies as %s without failing execution", (received, reachability) => {
-    const finding = parsePingOutput(pingOutput(3, Number(received)), 3);
+    const finding = parsePingOutput(pingOutput(3, received), 3);
     expect(finding.reachability).toBe(reachability);
     expect(finding.packets_sent).toBe(3);
     expect(finding.packets_received).toBe(received);
-    expect(finding.rtt_ms).toEqual(received ? { min: 0.020, avg: 0.025, max: 0.030 } : null);
+    expect(finding.rtt_ms).toStrictEqual(received ? { min: 0.02, avg: 0.025, max: 0.03 } : null);
   });
 
   it("accepts CRLF summaries without changing their interpretation", () => {
@@ -170,6 +171,6 @@ describe("ping output interpretation", () => {
     pingOutput().replace("0.020/0.025/0.030", "0.030/0.025/0.020"),
     pingOutput().replace("0.020/0.025/0.030", "unknown")
   ])("fails explicitly rather than inventing a finding (%s)", (output) => {
-    expect(() => parsePingOutput(output, 3)).toThrow();
+    expect(() => parsePingOutput(output, 3)).toThrow(AppError);
   });
 });

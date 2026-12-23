@@ -1,14 +1,17 @@
 import { EventEmitter } from "node:events";
 import fs from "node:fs/promises";
+import http from "node:http";
 import type { IncomingMessage } from "node:http";
 import https from "node:https";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { resolveEapiConnection } from "../src/connection/resolveConnection.js";
+import { collectStartupConnectionValidationErrors } from "../src/connection/validateStartupConnections.js";
 import { EapiClient, EVENT_MONITOR_NOT_RUNNING_HINT } from "../src/eapi/client.js";
-import { FetchEapiTransport, type FetchLike } from "../src/eapi/transport.js";
-import { buildConfig, buildConnection, buildHost, setTestPasswordEnv, echoRpcTransport } from "./helpers.js";
+import { FetchEapiTransport } from "../src/eapi/transport.js";
+import type { FetchLike } from "../src/eapi/transport.js";
+import { buildConfig, buildConnection, buildHost, buildInventoryModel, setTestPasswordEnv, echoRpcTransport } from "./helpers.js";
 
 describe("resolveEapiConnection", () => {
   it("uses server default username and password env when host does not override them", () => {
@@ -34,6 +37,47 @@ describe("resolveEapiConnection", () => {
     expect(connection.username).toBe("admin");
     expect(connection.password).toBe("topsecret");
     expect(connection.validateCerts).toBe(true);
+  });
+
+  it.each([
+    { endpoint: "2001:db8::1", baseUrl: "https://[2001:db8::1]:443/command-api" },
+    { endpoint: "[2001:db8::1]", baseUrl: "https://[2001:db8::1]:443/command-api" },
+    { endpoint: "10.0.0.11", baseUrl: "https://10.0.0.11:443/command-api" },
+    { endpoint: "leaf1.example.com", baseUrl: "https://leaf1.example.com:443/command-api" }
+  ])("builds a valid eAPI URL for endpoint $endpoint", ({ endpoint, baseUrl }) => {
+    const connection = resolveEapiConnection(
+      buildConfig(),
+      buildHost({ resolvedEndpoint: endpoint, effectiveVars: { ansible_user: "admin", ansible_password: "secret" } })
+    );
+
+    expect(connection.baseUrl).toBe(baseUrl);
+    expect(URL.canParse(connection.baseUrl)).toBe(true);
+  });
+
+  it.each([
+    { reason: "a port in the address", endpoint: "10.0.0.11:8443" },
+    { reason: "a scoped IPv6 address", endpoint: "fe80::1%eth0" },
+    { reason: "a space", endpoint: "bad host" },
+    { reason: "user information, which would send the credentials to another host", endpoint: "leaf1@other.example.com" },
+    { reason: "a password and another host", endpoint: ":x@other.example.com" },
+    { reason: "a path", endpoint: "leaf1/x" },
+    { reason: "the eAPI path and a query", endpoint: "leaf1/command-api?x" },
+    { reason: "a backslash", endpoint: String.raw`leaf1\x` },
+    { reason: "a query", endpoint: "leaf1?x" },
+    { reason: "a fragment", endpoint: "leaf1#x" },
+    { reason: "a scheme", endpoint: "https://leaf1" },
+    { reason: "an inventory port above 65535", endpoint: "leaf1", port: 65_536 },
+    { reason: "a default port above 65535", endpoint: "leaf1", defaultPort: 65_536 }
+  ])("reports an eligible host at startup when its endpoint has $reason", ({ endpoint, port, defaultPort }) => {
+    const model = buildInventoryModel({
+      resolvedEndpoint: endpoint,
+      effectiveVars: { ansible_user: "admin", ansible_password: "secret", ...(port === undefined ? {} : { ansible_httpapi_port: port }) }
+    });
+    const config = buildConfig({ defaultConnection: defaultPort === undefined ? {} : { ansibleHttpapiPort: defaultPort } });
+
+    expect(collectStartupConnectionValidationErrors(config, model)).toStrictEqual([
+      { code: "connection_endpoint_invalid", message: expect.stringContaining(`address ${endpoint}, port `), path: "leaf1" }
+    ]);
   });
 
   it("allows host-specific username override", () => {
@@ -155,7 +199,7 @@ describe("resolveEapiConnection", () => {
   });
 
   it("rejects disallowed password env prefixes", () => {
-    process.env.BAD_PASSWORD = "secret";
+    process.env["BAD_PASSWORD"] = "secret";
 
     expect(() =>
       resolveEapiConnection(
@@ -193,11 +237,11 @@ describe("EapiClient", () => {
     expect(init?.headers).toMatchObject({
       "Content-Type": "application/json"
     });
-    expect(String((init?.headers as Record<string, string>).Authorization)).toMatch(/^Basic /);
+    expect(new Headers(init?.headers).get("Authorization")).toMatch(/^Basic /);
 
     const body = JSON.parse(String(init?.body));
     expect(body.method).toBe("runCmds");
-    expect(body.params.cmds).toEqual(["show version"]);
+    expect(body.params.cmds).toStrictEqual(["show version"]);
     expect(body.params.format).toBe("json");
   });
 
@@ -245,7 +289,7 @@ describe("EapiClient", () => {
     await client.runShowCommands(connection, ["show running-config"], "text", { enable: true });
 
     const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
-    expect(body.params.cmds).toEqual(["enable", "show running-config"]);
+    expect(body.params.cmds).toStrictEqual(["enable", "show running-config"]);
   });
 
   it("strips enable result entry from response when enable is true", async () => {
@@ -260,7 +304,7 @@ describe("EapiClient", () => {
     const connection = buildConnection();
 
     const result = await client.runShowCommands(connection, ["show running-config"], "text", { enable: true });
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       {
         command: "show running-config",
         output_format: "text",
@@ -282,7 +326,7 @@ describe("EapiClient", () => {
     const connection = buildConnection();
 
     const result = await client.runShowCommands(connection, ["show version"], "json", { includeRawEntries: true });
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       {
         command: "show version",
         output_format: "json",
@@ -313,7 +357,7 @@ describe("EapiClient", () => {
 
     const result = await client.runShowCommands(connection, ["show version"], "auto");
 
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       {
         command: "show version",
         output_format: "text",
@@ -427,7 +471,7 @@ describe("EapiClient", () => {
     await client.runShowCommands(connection, ["show version"], "json");
 
     const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
-    expect(body.params.cmds).toEqual(["show version"]);
+    expect(body.params.cmds).toStrictEqual(["show version"]);
   });
 
   it("maps per-request timeouts to a machine-readable AppError code", async () => {
@@ -454,7 +498,7 @@ describe("EapiClient", () => {
     const readFileSpy = vi.spyOn(fs, "readFile");
     let capturedOptions: https.RequestOptions | undefined;
     const requestSpy = vi.spyOn(https, "request").mockImplementation((_url, options, callback) => {
-      capturedOptions = options as https.RequestOptions;
+      capturedOptions = options;
       const request = new EventEmitter() as EventEmitter & {
         write: ReturnType<typeof vi.fn>;
         end: () => void;
@@ -489,6 +533,42 @@ describe("EapiClient", () => {
       requestSpy.mockRestore();
     }
   });
+
+  it.each([
+    { ending: "drops the connection", drop: true, code: "eapi_transport_error" },
+    { ending: "stalls", drop: false, code: "eapi_request_timeout" }
+  ])("rejects when the device $ending after sending part of a response", async ({ drop, code }) => {
+    // A real server, because only a real socket shows which stream reports the failure.
+    const server = http.createServer((request, response) => {
+      request.resume();
+      response.writeHead(200, { "Content-Length": "1000" });
+      response.write("{", () => {
+        if (drop) {
+          setTimeout(() => {
+            response.socket?.destroy();
+          }, 20);
+        }
+      });
+    });
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const address = server.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("expected a TCP address");
+    }
+    const requestSpy = vi.spyOn(https, "request").mockImplementation(((_url: URL, options: http.RequestOptions, callback: (response: IncomingMessage) => void) =>
+      http.request(`http://127.0.0.1:${address.port}/command-api`, options, callback)) as typeof https.request);
+
+    try {
+      await expect(new EapiClient().runShowCommands(buildConnection({ timeoutMs: 500 }), ["show version"], "json"))
+        .rejects.toMatchObject({ code });
+    } finally {
+      requestSpy.mockRestore();
+      server.closeAllConnections();
+      server.close();
+    }
+  }, 3000);
 
   it("rejects a Node HTTPS response before buffering beyond the response size limit", async () => {
     const requestSpy = vi.spyOn(https, "request").mockImplementation((_url, _options, callback) => {

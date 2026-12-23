@@ -1,13 +1,13 @@
 import { z } from "zod";
 
 // Node timers must not overflow into an effectively immediate timeout.
-const MAX_TIMER_MS = 2_147_483_647;
+export const MAX_TIMER_MS = 2_147_483_647;
 // EOS accepts tcpdump packet-count values from 1 to 10000.
 const EOS_MAX_CAPTURE_PACKET_COUNT = 10_000;
 const positiveInteger = z.number().int().positive().max(MAX_TIMER_MS);
 
 export const diagnosticsConfigSchema = z.object({
-  stateFile: z.never({ message: "Removed: diagnostic capacity is now held in memory (ADR 0006); delete this setting" }).optional(),
+  stateFile: z.never({ error: "Removed: diagnostic capacity is now held in memory (ADR 0006); delete this setting" }).optional(),
   defaultPingCount: positiveInteger.default(3),
   maxPingCount: positiveInteger.default(10),
   maxProbesPerRequest: positiveInteger.default(100),

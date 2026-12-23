@@ -29,15 +29,15 @@ describe("packet capture execution", () => {
   it("returns one complete capture finding per resolved host, without a destination", async () => {
     const device = runner();
     const result = await new DiagnosticExecutor(await captureModel(), buildConfig(), device, buildEapiSlots()).execute(call);
-    expect(result.request).toEqual({ kind: "packet_capture", interface: "Ethernet1", filter: "icmp", packet_count: 2, window_seconds: 10 });
-    expect(result.summary).toEqual({ total_count: 2, success_count: 2, failed_count: 0 });
-    expect(result.results).toEqual([
+    expect(result.request).toStrictEqual({ kind: "packet_capture", interface: "Ethernet1", filter: "icmp", packet_count: 2, window_seconds: 10 });
+    expect(result.summary).toStrictEqual({ total_count: 2, success_count: 2, failed_count: 0 });
+    expect(result.results).toStrictEqual([
       { inventory_hostname: "leaf1", resolved_endpoint: "leaf1", status: "success",
         finding: { kind: "packet_capture", capture: "complete", requested_packet_count: 2, window_seconds: 10, packets } },
       { inventory_hostname: "leaf2", resolved_endpoint: "leaf2", status: "success",
         finding: { kind: "packet_capture", capture: "complete", requested_packet_count: 2, window_seconds: 10, packets } }
     ]);
-    expect(device.execute.mock.calls.map(([host, execution]) => [host.inventoryHostname, execution])).toEqual(expect.arrayContaining([
+    expect(device.execute.mock.calls.map(([host, execution]) => [host.inventoryHostname, execution])).toStrictEqual(expect.arrayContaining([
       ["leaf1", { kind: "packet_capture", interface: "Ethernet1", filter: "icmp", packet_count: 2, window_seconds: 10 }],
       ["leaf2", { kind: "packet_capture", interface: "Ethernet1", filter: "icmp", packet_count: 2, window_seconds: 10 }]
     ]));
@@ -101,8 +101,8 @@ describe("packet capture execution", () => {
     const executor = new DiagnosticExecutor(await captureModel(), config, device, buildEapiSlots(config));
     const leaf1Capture = { ...call, target: "leaf1", request: { ...call.request, window_seconds: 5 } };
     const unfilled = await executor.execute({ ...leaf1Capture, includeRaw: true });
-    expect(unfilled.summary).toEqual({ total_count: 1, success_count: 1, failed_count: 0 });
-    expect(unfilled.results).toEqual([{
+    expect(unfilled.summary).toStrictEqual({ total_count: 1, success_count: 1, failed_count: 0 });
+    expect(unfilled.results).toStrictEqual([{
       inventory_hostname: "leaf1", resolved_endpoint: "leaf1", status: "success",
       finding: { kind: "packet_capture", capture: "unfilled", requested_packet_count: 2, window_seconds: 5, packets: [] }
     }]);
@@ -118,9 +118,9 @@ describe("packet capture execution", () => {
     config.diagnostics.maxConcurrentDiagnostics = 1;
     const executor = new DiagnosticExecutor(await captureModel(), config, device, buildEapiSlots(config));
     const result = await executor.execute({ ...call, request: { ...call.request, filter: "notaproto foo" } });
-    expect(result.summary).toEqual({ total_count: 2, success_count: 1, failed_count: 1 });
+    expect(result.summary).toStrictEqual({ total_count: 2, success_count: 1, failed_count: 1 });
     expect(result.results[0]).toMatchObject({ inventory_hostname: "leaf1", status: "success", finding: { capture: "complete" } });
-    expect(result.results[1]).toEqual({
+    expect(result.results[1]).toStrictEqual({
       inventory_hostname: "leaf2", resolved_endpoint: "leaf2", status: "failed", error_code: "packet_capture_filter_rejected",
       message: "tcpdump exited without capturing: the filter is probably not valid pcap-filter syntax, or interface Ethernet1 cannot be captured on"
     });
@@ -140,18 +140,20 @@ describe("packet capture execution", () => {
     expect(settled).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     await rejected;
-    expect(device.execute.mock.calls.every(([, , context]) => !context.shutdownSignal.aborted)).toBe(true);
+    expect(device.execute.mock.calls.every((args) => !args[2].shutdownSignal.aborted)).toBe(true);
   });
 
   it("fails only the entry of a host where the interface does not exist", async () => {
     const device = { execute: vi.fn<DiagnosticDeviceRunner["execute"]>(async (host) => {
-      if (host.inventoryHostname === "leaf2") throw new AppError("eapi_json_rpc_error", "EOS diagnostic request failed (eapi_json_rpc_error)");
+      if (host.inventoryHostname === "leaf2") {
+        throw new AppError("eapi_json_rpc_error", "EOS diagnostic request failed (eapi_json_rpc_error)");
+      }
       return observation;
     }) };
     const result = await new DiagnosticExecutor(await captureModel(), buildConfig(), device, buildEapiSlots()).execute(call);
-    expect(result.summary).toEqual({ total_count: 2, success_count: 1, failed_count: 1 });
+    expect(result.summary).toStrictEqual({ total_count: 2, success_count: 1, failed_count: 1 });
     expect(result.results[0]).toMatchObject({ inventory_hostname: "leaf1", status: "success", finding: { capture: "complete" } });
-    expect(result.results[1]).toEqual({
+    expect(result.results[1]).toStrictEqual({
       inventory_hostname: "leaf2", resolved_endpoint: "leaf2", status: "failed",
       error_code: "eapi_json_rpc_error", message: "EOS diagnostic request failed (eapi_json_rpc_error)"
     });
@@ -194,7 +196,7 @@ describe("one packet capture per device", () => {
     const pingRun = executor.execute({ target: "leaf1", request: { kind: "ping", destinations: ["10.0.0.2"] } });
     const read = reader.runShowCommands(buildHost({ inventoryHostname: "leaf1" }), ["show version"], "json");
     await vi.advanceTimersByTimeAsync(0);
-    expect(dispatched.map((request) => request.kind)).toEqual(["packet_capture", "ping", "read"]);
+    expect(dispatched.map((request) => request.kind)).toStrictEqual(["packet_capture", "ping", "read"]);
     expect(executor.getCapacity()).toMatchObject({
       devices: [{
         inventory_hostname: "leaf1", active_count: 2, queued_count: 1, read_active_count: 1,
@@ -211,7 +213,7 @@ describe("one packet capture per device", () => {
     dispatched[0]?.settle();
     expect((await firstCapture).summary.success_count).toBe(1);
     await vi.advanceTimersByTimeAsync(0);
-    expect(dispatched.map((request) => request.kind)).toEqual(["packet_capture", "ping", "read", "packet_capture"]);
+    expect(dispatched.map((request) => request.kind)).toStrictEqual(["packet_capture", "ping", "read", "packet_capture"]);
     dispatched[3]?.settle();
     expect((await secondCapture).summary.success_count).toBe(1);
   });
@@ -223,8 +225,10 @@ describe("one packet capture per device", () => {
     const leaf1Capture = executor.execute({ ...call, target: "leaf1" });
     const leaf2Capture = executor.execute({ ...call, target: "leaf2" });
     await vi.advanceTimersByTimeAsync(0);
-    expect(dispatched.map((request) => request.hostname)).toEqual(["leaf1", "leaf2"]);
-    for (const request of dispatched) request.settle();
+    expect(dispatched.map((request) => request.hostname)).toStrictEqual(["leaf1", "leaf2"]);
+    for (const request of dispatched) {
+      request.settle();
+    }
     expect((await leaf1Capture).summary.success_count).toBe(1);
     expect((await leaf2Capture).summary.success_count).toBe(1);
   });
@@ -240,12 +244,12 @@ describe("eos_packet_capture tool", () => {
       request: { kind: "packet_capture", interface: "any", vrf: "MGMT", filter: "icmp", packet_count: 2, window_seconds: 5 },
       results: [{ inventory_hostname: "leaf1", finding: { kind: "packet_capture", capture: "complete", packets } }]
     });
-    expect(device.execute.mock.calls[0]?.[1]).toEqual({ kind: "packet_capture", interface: "any", vrf: "MGMT", filter: "icmp", packet_count: 2, window_seconds: 5 });
+    expect(device.execute.mock.calls[0]?.[1]).toStrictEqual({ kind: "packet_capture", interface: "any", vrf: "MGMT", filter: "icmp", packet_count: 2, window_seconds: 5 });
   });
 
   it("requires target and interface and rejects unknown fields, including include_raw", () => {
     const valid = { target: "leaf1", interface: "Ethernet1" };
-    expect(packetCaptureInputSchema.parse(valid)).toEqual(valid);
+    expect(packetCaptureInputSchema.parse(valid)).toStrictEqual(valid);
     expect(packetCaptureInputSchema.safeParse({ target: "leaf1" }).success).toBe(false);
     expect(packetCaptureInputSchema.safeParse({ interface: "Ethernet1" }).success).toBe(false);
     expect(packetCaptureInputSchema.safeParse({ ...valid, include_raw: true }).success).toBe(false);

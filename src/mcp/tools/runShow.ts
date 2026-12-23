@@ -5,6 +5,7 @@ import type { EosDeviceReader } from "../../connection/eosDeviceReader.js";
 import type { InventoryModel } from "../../inventory/types.js";
 import { runShow } from "../../show/runShow.js";
 import { buildJsonToolResult } from "../toolResult.js";
+import type { JsonToolResult } from "../toolResult.js";
 
 // NOTE: the `command` XOR `commands` requirement is validated in the handler
 // below, not with `.refine()`, so that it fails with a machine-readable
@@ -25,7 +26,7 @@ export async function buildRunShowToolResult(
   args: z.infer<typeof runShowInputSchema>,
   reader: EosDeviceReader,
   signal?: AbortSignal
-) {
+): Promise<JsonToolResult> {
   const hasCommand = args.command !== undefined;
   const hasCommands = args.commands !== undefined;
   if (hasCommand === hasCommands) {
@@ -43,7 +44,7 @@ export async function buildRunShowToolResult(
       target: args.target,
       commands,
       outputFormat: args.output_format,
-      includeRaw: args.include_raw ?? false
+      includeRaw: args.include_raw
     },
     reader,
     signal

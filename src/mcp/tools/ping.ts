@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { DiagnosticExecutor } from "../../diagnostics/executor.js";
 import { buildJsonToolResult } from "../toolResult.js";
+import type { JsonToolResult } from "../toolResult.js";
 import { strictInputObject } from "./strictInput.js";
 
 export const pingInputSchema = strictInputObject({
@@ -18,7 +19,7 @@ export async function buildPingToolResult(
   args: z.infer<typeof pingInputSchema>,
   executor: DiagnosticExecutor,
   signal?: AbortSignal
-) {
+): Promise<JsonToolResult> {
   const payload = await executor.execute({
     target: args.target,
     request: {

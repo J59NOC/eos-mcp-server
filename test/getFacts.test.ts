@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { loadInventoryModel } from "../src/inventory/loadInventory.js";
-import { getFacts, type GetFactsOptions } from "../src/facts/getFacts.js";
+import { getFacts } from "../src/facts/getFacts.js";
+import type { GetFactsOptions } from "../src/facts/getFacts.js";
 import { buildConfig, mockRunShowCommands, setTestPasswordEnv, writeTempInventory } from "./helpers.js";
 
 describe("getFacts", () => {
@@ -29,7 +30,7 @@ describe("getFacts", () => {
             version: "4.32.1F",
             serialNumber: "ABC123",
             systemMacAddress: "00:11:22:33:44:55",
-            uptime: 12345
+            uptime: 12_345
           }
         }
       ])
@@ -51,6 +52,25 @@ describe("getFacts", () => {
     expect(result.results[0]?.facts?.device_hostname).toBe("leaf1");
     expect(result.results[0]?.facts?.model).toBe("DCS-7050SX3-48YC8");
     expect(result.results[0]?.facts?.eos_version).toBe("4.32.1F");
+  });
+
+  it("fails the device when the show version payload is an array", async () => {
+    setTestPasswordEnv();
+    const inventoryPath = await writeTempInventory([
+      "hosts:",
+      "  leaf1:",
+      "    ansible_host: 10.0.0.11",
+      "    ansible_network_os: eos"
+    ]);
+    const model = await loadInventoryModel(inventoryPath);
+    const runner = {
+      runShowCommands: mockRunShowCommands(async () => [{ command: "show version", output_format: "json", output: [] }])
+    };
+
+    const result = await getFacts(model, buildConfig(), { target: "leaf1", include_raw: false }, runner);
+
+    expect(result.summary.success_count).toBe(0);
+    expect(result.results[0]).toMatchObject({ status: "failed", error_code: "facts_payload_invalid" });
   });
 
   it("can include raw/debug payloads when requested", async () => {
@@ -92,7 +112,7 @@ describe("getFacts", () => {
       "json",
       expect.objectContaining({ includeRawEntries: true })
     );
-    expect(result.results[0]?.command_results?.[0]?.raw_entry).toEqual(rawEntry);
+    expect(result.results[0]?.command_results?.[0]?.raw_entry).toStrictEqual(rawEntry);
   });
 
   it("excludes raw_entry by default when include_raw is omitted", async () => {

@@ -8,9 +8,9 @@ import { buildConfig, buildEapiSlots, writeTempInventory } from "./helpers.js";
 // Read-only tests against clab/testlab.clab.yaml; never change device configuration.
 // node1-1 Ethernet1 (10.255.255.0/31) links to node2-1 Ethernet1 (10.255.255.1/31); node2-1 has no Ethernet6,
 // while node1-1 Ethernet6 carries BFD to node2-6. Addresses can be overridden for an equivalent isolated lab.
-const captureHostAddress = process.env.EOS_CAPTURE_TEST_HOST ?? "172.20.20.11";
-const peerHostAddress = process.env.EOS_CAPTURE_TEST_PEER ?? "172.20.20.21";
-const captureHostLinkAddress = process.env.EOS_CAPTURE_TEST_LINK_ADDRESS ?? "10.255.255.0";
+const captureHostAddress = process.env["EOS_CAPTURE_TEST_HOST"] ?? "172.20.20.11";
+const peerHostAddress = process.env["EOS_CAPTURE_TEST_PEER"] ?? "172.20.20.21";
+const captureHostLinkAddress = process.env["EOS_CAPTURE_TEST_LINK_ADDRESS"] ?? "10.255.255.0";
 
 async function executor() {
   const model = await loadInventoryModel(await writeTempInventory([
@@ -24,7 +24,7 @@ async function executor() {
   return new DiagnosticExecutor(model, config, new EapiDiagnosticRunner(config, new EapiClient()), buildEapiSlots(config));
 }
 
-describe.runIf(process.env.INTEGRATION === "1")("integration: bounded EOS packet capture (cEOS 4.34.3M)", () => {
+describe.runIf(process.env["INTEGRATION"] === "1")("integration: bounded EOS packet capture (cEOS 4.34.3M)", () => {
   it("returns exactly packet_count packets captured while the neighbor pings", async () => {
     const execute = await executor();
     const [capture, ping] = await Promise.all([
@@ -45,7 +45,7 @@ describe.runIf(process.env.INTEGRATION === "1")("integration: bounded EOS packet
 
   it("fails only the group entry whose host lacks the interface", async () => {
     const result = await (await executor()).execute({ target: "pair", request: { kind: "packet_capture", interface: "Ethernet6", packet_count: 2, window_seconds: 5 } });
-    expect(result.summary).toEqual({ total_count: 2, success_count: 1, failed_count: 1 });
+    expect(result.summary).toStrictEqual({ total_count: 2, success_count: 1, failed_count: 1 });
     expect(result.results[0]).toMatchObject({ inventory_hostname: "capture1", status: "success", finding: { capture: "complete" } });
     expect(result.results[1]).toMatchObject({ inventory_hostname: "peer1", status: "failed", error_code: "eapi_json_rpc_error" });
   }, 20_000);
@@ -57,7 +57,7 @@ describe.runIf(process.env.INTEGRATION === "1")("integration: bounded EOS packet
     const elapsedMs = Date.now() - startedAt;
     expect(elapsedMs).toBeGreaterThanOrEqual(2000);
     expect(elapsedMs).toBeLessThan(5000);
-    expect(result.results[0]).toEqual({
+    expect(result.results[0]).toStrictEqual({
       inventory_hostname: "capture1", resolved_endpoint: captureHostAddress, status: "success",
       finding: { kind: "packet_capture", capture: "unfilled", requested_packet_count: 1, window_seconds: 2, packets: [] }
     });

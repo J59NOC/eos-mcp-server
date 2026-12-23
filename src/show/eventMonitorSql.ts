@@ -15,7 +15,7 @@ const SQL_SINGLE_PIPE_PATTERN = /(?<!\|)\|(?!\|)|\|{3,}/;
 const SQL_REDIRECT_TO_LOCATION_PATTERN = />\s*[A-Za-z][\w-]*:/;
 
 /** Checked in order after control characters, the trailing ';' and emptiness, so each input keeps one stable message. */
-const SQL_STATEMENT_RULES: ReadonlyArray<readonly [isViolation: (statement: string) => boolean, reason: string]> = [
+const SQL_STATEMENT_RULES: readonly (readonly [isViolation: (statement: string) => boolean, reason: string])[] = [
   [(statement) => statement.includes(";"), "statement must not contain ';' other than one trailing ';'"],
   [(statement) => !SQL_STATEMENT_START_PATTERN.test(statement), "statement must start with SELECT or WITH"],
   [(statement) => SQL_FORBIDDEN_CHARACTER_PATTERN.test(statement), "statement must not contain '`', '$' or '&'"],

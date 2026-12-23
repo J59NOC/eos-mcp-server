@@ -3,7 +3,7 @@ import { buildLoggingQuery } from "../src/logging/loggingQuery.js";
 
 describe("buildLoggingQuery", () => {
   it("defaults to warning-level logs and 100 messages", () => {
-    expect(buildLoggingQuery({}, { maxMessageCount: 1000 })).toEqual({
+    expect(buildLoggingQuery({}, { maxMessageCount: 1000 })).toStrictEqual({
       minimumSeverity: "warnings",
       messageCount: 100,
       command: "show logging threshold warnings 100"
@@ -19,7 +19,7 @@ describe("buildLoggingQuery", () => {
         },
         { maxMessageCount: 1000 }
       )
-    ).toEqual({
+    ).toStrictEqual({
       minimumSeverity: "errors",
       messageCount: 50,
       command: "show logging threshold errors 50"

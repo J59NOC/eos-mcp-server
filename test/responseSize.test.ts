@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { loadInventoryModel } from "../src/inventory/loadInventory.js";
 import { runShow } from "../src/show/runShow.js";
 import { getFacts } from "../src/facts/getFacts.js";
@@ -93,19 +93,11 @@ describe("response-size enforcement", () => {
         ])
       };
 
-      try {
-        await runShow(model, configWithResponseLimit(500), {
+      await expect(runShow(model, configWithResponseLimit(500), {
           target: "leafs",
           commands: ["show version"],
           outputFormat: "text"
-        }, runner);
-        expect.fail("should have thrown");
-      } catch (error) {
-        expect(error).toHaveProperty("code", "response_size_exceeded");
-        expect(error).toHaveProperty("details");
-        const details = (error as { details: Record<string, unknown> }).details;
-        expect(details.guidance).toBeDefined();
-      }
+        }, runner)).rejects.toMatchObject({ code: "response_size_exceeded", details: { guidance: expect.any(String) } });
     });
   });
 
@@ -113,7 +105,7 @@ describe("response-size enforcement", () => {
     it("rejects when running config text exceeds the limit", async () => {
       setTestPasswordEnv();
       const model = await buildSingleHostModel();
-      const largeConfig = "interface Ethernet1\n".repeat(5_000);
+      const largeConfig = "interface Ethernet1\n".repeat(5000);
       const runner = {
         runShowCommands: mockRunShowCommands(async () => [
           { command: "show running-config", output_format: "text", output: largeConfig }
@@ -128,21 +120,14 @@ describe("response-size enforcement", () => {
     it("includes section guidance for running-config size errors", async () => {
       setTestPasswordEnv();
       const model = await buildSingleHostModel();
-      const largeConfig = "interface Ethernet1\n".repeat(5_000);
+      const largeConfig = "interface Ethernet1\n".repeat(5000);
       const runner = {
         runShowCommands: mockRunShowCommands(async () => [
           { command: "show running-config", output_format: "text", output: largeConfig }
         ])
       };
 
-      try {
-        await getRunningConfig(model, configWithResponseLimit(500), { target: "leaf1" }, runner);
-        expect.fail("should have thrown");
-      } catch (error) {
-        expect(error).toHaveProperty("code", "response_size_exceeded");
-        const details = (error as { details: Record<string, unknown> }).details;
-        expect(details.guidance).toMatch(/section/i);
-      }
+      await expect(getRunningConfig(model, configWithResponseLimit(500), { target: "leaf1" }, runner)).rejects.toMatchObject({ code: "response_size_exceeded", details: { guidance: expect.stringMatching(/section/i) } });
     });
   });
 

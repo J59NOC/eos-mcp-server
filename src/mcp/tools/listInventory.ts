@@ -2,6 +2,7 @@ import { z } from "zod";
 import { buildListInventoryView } from "../../inventory/listInventoryView.js";
 import type { InventoryModel } from "../../inventory/types.js";
 import { buildJsonToolResult } from "../toolResult.js";
+import type { JsonToolResult } from "../toolResult.js";
 
 export const listInventoryInputSchema = z
   .object({
@@ -12,9 +13,9 @@ export const listInventoryInputSchema = z
 export function buildListInventoryToolResult(
   inventoryModel: InventoryModel,
   args: z.infer<typeof listInventoryInputSchema>
-) {
+): JsonToolResult {
   const payload = buildListInventoryView(inventoryModel, {
-    includeIneligible: args.include_ineligible ?? false
+    includeIneligible: args.include_ineligible
   });
 
   return buildJsonToolResult(payload);

@@ -54,7 +54,7 @@ describe("event monitor SQL guard", () => {
     "select `x`",
     "select 1\nselect 2",
     "select 1\u0000",
-    "select 1\u007f",
+    "select 1\u007F",
     "",
     "   ;"
   ])("rejects %j", (statement) => {

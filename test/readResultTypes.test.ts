@@ -1,4 +1,4 @@
-import { expectTypeOf, it } from "vitest";
+import { expectTypeOf, test } from "vitest";
 import type { GetRunningConfigResult } from "../src/configuration/getRunningConfig.js";
 import type { EosCommandResult } from "../src/eapi/types.js";
 import type { GetFactsResult } from "../src/facts/getFacts.js";
@@ -8,8 +8,8 @@ import type { RunShowResult } from "../src/show/runShow.js";
 
 type Entry = RunShowResult["results"][number];
 
-it("requires read payload fields on success and error details on failure", () => {
-  expectTypeOf<Extract<Entry, { status: "success" }>["command_results"]>().toEqualTypeOf<Array<EosCommandResult & { privileged?: true }>>();
+test("requires read payload fields on success and error details on failure", () => {
+  expectTypeOf<Extract<Entry, { status: "success" }>["command_results"]>().toEqualTypeOf<(EosCommandResult & { privileged?: true })[]>();
   expectTypeOf<Extract<Entry, { status: "success" }>["actual_output_format"]>().toEqualTypeOf<"json" | "text">();
   expectTypeOf<Extract<Entry, { status: "failed" }>["command_results"]>().toEqualTypeOf<undefined>();
   expectTypeOf<Extract<Entry, { status: "failed" }>["error_code"]>().toEqualTypeOf<string>();

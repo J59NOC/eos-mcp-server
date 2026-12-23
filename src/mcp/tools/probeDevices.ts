@@ -4,6 +4,7 @@ import type { EosDeviceReader } from "../../connection/eosDeviceReader.js";
 import type { InventoryModel } from "../../inventory/types.js";
 import { probeDevices } from "../../probe/probeDevices.js";
 import { buildJsonToolResult } from "../toolResult.js";
+import type { JsonToolResult } from "../toolResult.js";
 
 export const probeDevicesInputSchema = z
   .object({
@@ -18,11 +19,11 @@ export async function buildProbeDevicesToolResult(
   args: z.infer<typeof probeDevicesInputSchema>,
   reader: EosDeviceReader,
   signal?: AbortSignal
-) {
+): Promise<JsonToolResult> {
   const payload = await probeDevices(
     inventoryModel,
     config,
-    { target: args.target, include_raw: args.include_raw ?? false },
+    { target: args.target, include_raw: args.include_raw },
     reader,
     signal
   );

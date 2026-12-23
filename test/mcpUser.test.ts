@@ -62,7 +62,7 @@ describe("mcp_user in canonical Ansible inventory", () => {
     const expectedUsers = { global1: "mcp-global", parent1: "mcp-fabric", child1: "mcp-leafs", host1: "mcp-host" };
 
     for (const host of model.hosts) {
-      expect(host.effectiveVars.ansible_user).toBe(host.inventoryHostname === "host1" ? "host-admin" : "admin");
+      expect(host.effectiveVars["ansible_user"]).toBe(host.inventoryHostname === "host1" ? "host-admin" : "admin");
       expect(resolveEapiConnection(config, host)).toMatchObject({
         username: expectedUsers[host.inventoryHostname as keyof typeof expectedUsers],
         password: "test-password",
@@ -87,7 +87,9 @@ describe("mcp_user in canonical Ansible inventory", () => {
     const model = await loadInventoryModel(await writeUserInventory(schema, vars));
     const host = model.hostMap.get("host1");
     expect(host).toBeDefined();
-    if (!host) return;
+    if (!host) {
+      return;
+    }
 
     const connection = resolveEapiConnection(
       buildConfig({ defaultConnection: { ansibleUser: "server-default", ...passwordDefaults } }), host
@@ -103,8 +105,7 @@ describe("mcp_user in canonical Ansible inventory", () => {
         [scope]: { ...(scope === "global" ? { ansible_user: "admin" } : {}), mcp_user: value }
       });
       const result = await validateInventory(inventoryPath);
-      const errorPath = scope === "global" ? "vars.mcp_user"
-        : scope === "parent" ? "groups.fabric.vars.mcp_user" : "hosts.host1.mcp_user";
+      const errorPath = { global: "vars.mcp_user", parent: "groups.fabric.vars.mcp_user", host: "hosts.host1.mcp_user" }[scope];
 
       expect(result.ok).toBe(false);
       expect(result.errors).toContainEqual(expect.objectContaining({
@@ -133,7 +134,7 @@ describe("mcp_user in canonical Ansible inventory", () => {
     const config = buildConfig({ inventoryPath, defaultConnection: passwordDefaults });
 
     expect(() => validateStartupConnections(config, model)).not.toThrow();
-    expect(await buildValidateInventoryResult(config, { inventoryOnly: false })).toMatchObject({ ok: true, errors: [] });
+    await expect(buildValidateInventoryResult(config, { inventoryOnly: false })).resolves.toMatchObject({ ok: true, errors: [] });
   });
 
   it("still rejects startup when no username resolves", async () => {
@@ -180,9 +181,12 @@ describe("simplified inventory username compatibility", () => {
       [scope]: { mcp_user: "eos-mcp" }
     });
     const result = await validateInventory(inventoryPath);
-    const errorPath = scope === "global" ? "vars.mcp_user"
-      : scope === "host" ? "hosts.host1.mcp_user"
-        : `groups.${scope === "parent" ? "fabric" : "leafs"}.vars.mcp_user`;
+    const errorPath = {
+      global: "vars.mcp_user",
+      parent: "groups.fabric.vars.mcp_user",
+      child: "groups.leafs.vars.mcp_user",
+      host: "hosts.host1.mcp_user"
+    }[scope];
 
     expect(result.ok).toBe(false);
     expect(result.errors).toContainEqual(expect.objectContaining({
@@ -224,7 +228,9 @@ describe("simplified inventory username compatibility", () => {
     const model = await loadInventoryModel(inventoryPath);
     const host = model.hostMap.get("host1");
     expect(host).toBeDefined();
-    if (!host) return;
+    if (!host) {
+      return;
+    }
 
     expect(resolveEapiConnection(
       buildConfig({ defaultConnection: { ansibleUser: "server-default", ...passwordDefaults } }), host

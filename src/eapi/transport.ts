@@ -6,18 +6,22 @@ import type { EapiConnectionConfig } from "./types.js";
 export interface EapiHttpResponse {
   ok: boolean;
   status: number;
-  json(): Promise<unknown>;
-  text(): Promise<string>;
+  json: () => Promise<unknown>;
+  text: () => Promise<string>;
 }
 
 export interface EapiTransport {
-  postJson(connection: EapiConnectionConfig, requestJson: string, signal: AbortSignal): Promise<EapiHttpResponse>;
+  postJson: (connection: EapiConnectionConfig, requestJson: string, signal: AbortSignal) => Promise<EapiHttpResponse>;
 }
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<EapiHttpResponse>;
 
 export class FetchEapiTransport implements EapiTransport {
-  constructor(private readonly fetchFn: FetchLike) {}
+  private readonly fetchFn: FetchLike;
+
+  constructor(fetchFn: FetchLike) {
+    this.fetchFn = fetchFn;
+  }
 
   async postJson(connection: EapiConnectionConfig, requestJson: string, signal: AbortSignal): Promise<EapiHttpResponse> {
     return this.fetchFn(connection.baseUrl, {
@@ -82,7 +86,7 @@ export class NodeHttpsEapiTransport implements EapiTransport {
         (response) => {
           const chunks: Buffer[] = [];
           let responseSizeBytes = 0;
-          response.on("data", (chunk) => {
+          response.on("data", (chunk: Buffer | string) => {
             const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
             responseSizeBytes += buffer.length;
 
@@ -106,6 +110,8 @@ export class NodeHttpsEapiTransport implements EapiTransport {
 
             chunks.push(buffer);
           });
+          // Once a response has started, a lost connection is reported here, not on the request.
+          response.on("error", rejectOnce);
           response.on("end", () => {
             if (settled) {
               return;
@@ -114,7 +120,7 @@ export class NodeHttpsEapiTransport implements EapiTransport {
             resolveOnce({
               ok: response.statusCode !== undefined && response.statusCode >= 200 && response.statusCode < 300,
               status: response.statusCode ?? 0,
-              json: async () => JSON.parse(text),
+              json: async (): Promise<unknown> => JSON.parse(text) as unknown,
               text: async () => text
             });
           });
@@ -128,10 +134,9 @@ export class NodeHttpsEapiTransport implements EapiTransport {
       if (signal.aborted) {
         abortRequest();
         return;
-      } else {
-        signal.addEventListener("abort", abortRequest, { once: true });
-        abortListenerAttached = true;
       }
+      signal.addEventListener("abort", abortRequest, { once: true });
+      abortListenerAttached = true;
 
       request.write(requestJson);
       request.end();

@@ -22,10 +22,10 @@ describe("buildListInventoryToolResult", () => {
     const model = await loadInventoryModel(inventoryPath);
     const result = buildListInventoryToolResult(model, listInventoryInputSchema.parse({}));
     const payload = result.structuredContent as {
-      hosts: Array<{ inventory_hostname: string }>;
+      hosts: { inventory_hostname: string }[];
     };
 
-    expect(payload.hosts.map((host) => host.inventory_hostname)).toEqual(["leaf1"]);
+    expect(payload.hosts.map((host) => host.inventory_hostname)).toStrictEqual(["leaf1"]);
   });
 
   it("can include ineligible hosts when requested", async () => {
@@ -38,7 +38,7 @@ describe("buildListInventoryToolResult", () => {
     const model = await loadInventoryModel(inventoryPath);
     const result = buildListInventoryToolResult(model, { include_ineligible: true });
     const payload = result.structuredContent as {
-      hosts: Array<{ inventory_hostname: string; eligible: boolean }>;
+      hosts: { inventory_hostname: string; eligible: boolean }[];
     };
 
     expect(payload.hosts).toHaveLength(1);
@@ -61,10 +61,10 @@ describe("buildListInventoryToolResult", () => {
     const model = await loadInventoryModel(inventoryPath);
     const result = buildListInventoryToolResult(model, listInventoryInputSchema.parse({}));
     const payload = result.structuredContent as {
-      hosts: Array<{ inventory_hostname: string; diagnostics_allowed: boolean; packet_capture_allowed: boolean }>;
+      hosts: { inventory_hostname: string; diagnostics_allowed: boolean; packet_capture_allowed: boolean }[];
     };
 
-    expect(payload.hosts).toEqual([
+    expect(payload.hosts).toStrictEqual([
       expect.objectContaining({ inventory_hostname: "leaf1", diagnostics_allowed: true, packet_capture_allowed: true }),
       expect.objectContaining({ inventory_hostname: "leaf2", diagnostics_allowed: true, packet_capture_allowed: false })
     ]);

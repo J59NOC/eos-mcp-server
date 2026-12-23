@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { loadInventoryModel } from "../src/inventory/loadInventory.js";
 import { buildProbeDevicesToolResult } from "../src/mcp/tools/probeDevices.js";
 import { buildConfig, mockRunShowCommands, setTestPasswordEnv, writeTempInventory } from "./helpers.js";

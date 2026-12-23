@@ -5,23 +5,36 @@ import path from "node:path";
 import process from "node:process";
 
 const rootDir = process.cwd();
-const srcDir = path.join(rootDir, "src");
 
-const bannedPatterns = [
+/** @typedef {{ name: string, pattern: RegExp, message: string }} BannedPattern */
+
+/** @type {BannedPattern[]} */
+const suppressionPatterns = [
   {
-    name: "plain throw new Error",
-    pattern: /\bthrow\s+new\s+Error\s*\(/,
-    message: "Use AppError with a machine-readable code instead."
+    name: "eslint-disable",
+    pattern: /eslint-disable/,
+    message: "Fix the code. If a rule cannot apply, use oxlint-disable-next-line with a reason."
+  },
+  {
+    name: "unexplained lint suppression",
+    // Only one line at a time, naming the rule, with the reason after "--".
+    pattern: /oxlint-disable(?!-next-line [\w@-]+\/[\w-]+ -- \S)/,
+    message: "Write // oxlint-disable-next-line plugin/rule -- reason, and only when the code cannot be fixed."
   },
   {
     name: "@ts-ignore",
     pattern: /@ts-ignore/,
     message: "Use type-safe code or @ts-expect-error with a specific reason."
-  },
+  }
+];
+
+/** @type {BannedPattern[]} */
+const sourcePatterns = [
+  ...suppressionPatterns,
   {
-    name: "eslint-disable",
-    pattern: /eslint-disable/,
-    message: "Avoid disabling lint rules in source."
+    name: "plain throw new Error",
+    pattern: /\bthrow\s+new\s+Error\s*\(/,
+    message: "Use AppError with a machine-readable code instead."
   },
   {
     name: "as any",
@@ -30,64 +43,42 @@ const bannedPatterns = [
   }
 ];
 
+/**
+ * @param {string} dir
+ * @returns {Promise<string[]>}
+ */
 async function collectTypeScriptFiles(dir) {
-  const entries = await fs.readdir(dir, { withFileTypes: true });
-  const files = [];
-
-  for (const entry of entries) {
-    const entryPath = path.join(dir, entry.name);
-
-    if (entry.isDirectory()) {
-      files.push(...(await collectTypeScriptFiles(entryPath)));
-      continue;
-    }
-
-    if (entry.isFile() && entry.name.endsWith(".ts")) {
-      files.push(entryPath);
-    }
-  }
-
-  return files;
+  const entries = await fs.readdir(path.join(rootDir, dir), { recursive: true });
+  return entries.filter((entry) => entry.endsWith(".ts")).map((entry) => path.join(dir, entry)).toSorted();
 }
 
-function checkFile(filePath, contents) {
-  const findings = [];
-  const lines = contents.split(/\r?\n/);
-
-  lines.forEach((line, index) => {
-    for (const bannedPattern of bannedPatterns) {
-      if (bannedPattern.pattern.test(line)) {
-        findings.push({
-          filePath,
-          lineNumber: index + 1,
-          line,
-          ...bannedPattern
-        });
-      }
-    }
-  });
-
-  return findings;
+/**
+ * @param {string} filePath
+ * @param {BannedPattern[]} bannedPatterns
+ * @returns {Promise<string[]>}
+ */
+async function checkFile(filePath, bannedPatterns) {
+  const contents = await fs.readFile(path.join(rootDir, filePath), "utf8");
+  return contents.split(/\r?\n/).flatMap((line, index) =>
+    bannedPatterns
+      .filter(({ pattern }) => pattern.test(line))
+      .map(({ name, message }) => `${filePath}:${index + 1}: ${name}: ${message}\n  ${line.trim()}`));
 }
 
-const files = (await collectTypeScriptFiles(srcDir)).sort();
-const findings = [];
+const sourceFiles = await collectTypeScriptFiles("src");
+const testFiles = await collectTypeScriptFiles("test");
+const findings = await Promise.all([
+  ...sourceFiles.map(async (file) => checkFile(file, sourcePatterns)),
+  ...testFiles.map(async (file) => checkFile(file, suppressionPatterns))
+]);
+const violations = findings.flat();
 
-for (const file of files) {
-  const contents = await fs.readFile(file, "utf8");
-  findings.push(...checkFile(file, contents));
-}
-
-if (findings.length > 0) {
+if (violations.length > 0) {
   console.error("Static policy violations found:");
-
-  for (const finding of findings) {
-    const relativePath = path.relative(rootDir, finding.filePath);
-    console.error(`${relativePath}:${finding.lineNumber}: ${finding.name}: ${finding.message}`);
-    console.error(`  ${finding.line.trim()}`);
+  for (const violation of violations) {
+    console.error(violation);
   }
-
-  process.exit(1);
+  process.exitCode = 1;
+} else {
+  console.log(`Static policy passed for ${sourceFiles.length} source and ${testFiles.length} test files.`);
 }
-
-console.log(`Static policy passed for ${files.length} TypeScript source files.`);

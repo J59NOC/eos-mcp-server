@@ -9,8 +9,9 @@ This repository is a single TypeScript/Node package.
 - `dist/` is generated build output from `tsc`.
 - `docs/` contains project documentation (design, checkpoint, implementation plan, etc.).
 - `Makefile` wraps build, lint/static policy checks, test, typecheck, clean, and packaging.
-- `package.json` defines scripts: `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build`. `typecheck` uses `tsconfig.test.json`, which extends the build config to cover `test/` as well as `src/`, because Vitest does not type-check. The package `prepack` hook runs `npm run build`.
-- `scripts/static-policy.mjs` performs lightweight source policy checks for banned patterns such as plain `throw new Error`, `@ts-ignore`, `eslint-disable`, and `as any`.
+- `package.json` defines scripts: `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build`. `typecheck` uses `tsconfig.test.json`, which extends the build config to cover `test/` as well as `src/`, because Vitest does not type-check. It then checks `scripts/` with `scripts/tsconfig.json`. The package `prepack` hook runs `npm run build`.
+- `.oxlintrc.json` configures Oxlint with every rule on, except those turned off there with a reason. `npm run lint` runs it, then the static policy.
+- `scripts/static-policy.mjs` bans plain `throw new Error` and `as any` in `src/`, and `@ts-ignore`, `eslint-disable` and unexplained `oxlint-disable` comments in `src/` and `test/`.
 
 ## Runtime Entry
 

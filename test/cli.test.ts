@@ -80,7 +80,7 @@ describe("parseCliArgs", () => {
   });
 
   it("keeps serve-only and reserved flags out of top-level public help", () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
     let output = "";
 
     try {
@@ -94,7 +94,7 @@ describe("parseCliArgs", () => {
   });
 
   it("advertises actor only in serve help", () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
     let serveOutput = "";
     let printServerInfoOutput = "";
 

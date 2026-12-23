@@ -8,7 +8,7 @@ function writePingInventory() {
   return writeTempInventory([
     "vars:", "  ansible_network_os: eos", "  ansible_user: admin", "  ansible_password: admin",
     "  mcp_validate_certs: false", "  mcp_diagnostics_allowed: true",
-    "hosts:", "  ping1:", `    ansible_host: ${process.env.EOS_PING_TEST_HOST ?? "172.20.20.11"}`
+    "hosts:", "  ping1:", `    ansible_host: ${process.env["EOS_PING_TEST_HOST"] ?? "172.20.20.11"}`
   ]);
 }
 
@@ -20,7 +20,7 @@ function serve(config: string) {
   });
 }
 
-describe.runIf(process.env.INTEGRATION === "1")("integration: EOS ping over MCP stdio", () => {
+describe.runIf(process.env["INTEGRATION"] === "1")("integration: EOS ping over MCP stdio", () => {
   it("loads diagnostic settings and returns real device measurements", async () => {
     const inventory = await writePingInventory();
     const config = await writeTempInventory([`inventory: ${inventory}`, "diagnostics:", "  defaultPingCount: 1", "  deviceConcurrency: 1"]);

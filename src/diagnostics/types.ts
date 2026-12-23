@@ -119,7 +119,7 @@ export interface TracerouteResponse {
  */
 export interface TracerouteHop {
   hop: number;
-  responses: Array<TracerouteResponse | null>;
+  responses: (TracerouteResponse | null)[];
 }
 
 /** `reached` means some probe of the last hop was answered by the Resolved Address, whatever its marker;

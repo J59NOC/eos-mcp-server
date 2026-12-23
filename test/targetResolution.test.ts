@@ -25,7 +25,7 @@ describe("target resolution and inventory listing", () => {
     const model = await loadInventoryModel(filePath);
     const result = resolveInventoryTarget(model, { target: "dc1" });
 
-    expect(result.resolvedHosts.map((host) => host.inventoryHostname)).toEqual(["leaf1", "leaf2"]);
+    expect(result.resolvedHosts.map((host) => host.inventoryHostname)).toStrictEqual(["leaf1", "leaf2"]);
   });
 
   it("fails closed for a group containing read-denied hosts", async () => {
@@ -66,7 +66,7 @@ describe("target resolution and inventory listing", () => {
     const model = await loadInventoryModel(filePath);
     const view = buildListInventoryView(model, { includeIneligible: false });
 
-    expect(view.hosts.map((host) => host.inventory_hostname)).toEqual(["leaf1"]);
+    expect(view.hosts.map((host) => host.inventory_hostname)).toStrictEqual(["leaf1"]);
     expect(view.groups.find((group) => group.name === "linux_hosts")?.actionable).toBe(false);
     expect(view.groups.find((group) => group.name === "leafs")?.eligible_host_count).toBe(1);
   });

@@ -16,7 +16,9 @@ function limitedKind(inventoryHostname = "leaf1") {
 }
 
 async function flush(): Promise<void> {
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
 }
 
 describe("shared per-device eAPI slots", () => {
@@ -29,7 +31,7 @@ describe("shared per-device eAPI slots", () => {
     const releaseRead = await slots.acquireRead(undefined, "leaf1");
     await flush();
     expect(thirdPingGranted).toBe(false);
-    expect(slots.snapshot().devices).toEqual([{
+    expect(slots.snapshot().devices).toStrictEqual([{
       inventory_hostname: "leaf1", available_count: 0, active_count: 2, uncertain_count: 0, queued_count: 1,
       read_active_count: 1, read_queued_count: 0, kinds: { ping: { active_count: 2, uncertain_count: 0, queued_count: 1 } }
     }]);
@@ -47,7 +49,7 @@ describe("shared per-device eAPI slots", () => {
     void slots.acquireDiagnostic(undefined, ping()).then(() => granted.push("ping"));
     void slots.acquireRead(undefined, "leaf1").then(() => granted.push("read"));
     await flush();
-    expect(granted).toEqual([]);
+    expect(granted).toStrictEqual([]);
     expect(slots.snapshot()).toMatchObject({
       eapi_device_limit: 3, queued_count: 1,
       devices: [{ inventory_hostname: "leaf1", available_count: 0, read_active_count: 3, queued_count: 1, read_queued_count: 1 }]
@@ -56,7 +58,7 @@ describe("shared per-device eAPI slots", () => {
     releaseFirstRead();
     releaseFirstRead();
     await flush();
-    expect(granted).toEqual(["ping"]);
+    expect(granted).toStrictEqual(["ping"]);
   });
 
   it("does not limit reads on one device by diagnostics on another", async () => {
@@ -95,7 +97,7 @@ describe("shared per-device eAPI slots", () => {
     expect(dispatched).toHaveLength(2);
     dispatched[1]?.settle();
     await second;
-    expect(slots.snapshot().devices).toEqual([]);
+    expect(slots.snapshot().devices).toStrictEqual([]);
   });
 
   it("queues a kind at its own per-device limit without holding up a later ping or read to the device", async () => {
@@ -106,10 +108,10 @@ describe("shared per-device eAPI slots", () => {
     void slots.acquireDiagnostic(undefined, ping()).then(() => granted.push("ping"));
     void slots.acquireRead(undefined, "leaf1").then(() => granted.push("read"));
     await flush();
-    expect(granted).toEqual(["ping", "read"]);
+    expect(granted).toStrictEqual(["ping", "read"]);
     firstLimited.complete();
     await flush();
-    expect(granted).toEqual(["ping", "read", "second limited"]);
+    expect(granted).toStrictEqual(["ping", "read", "second limited"]);
   });
 
   it("splits each host's diagnostic slots by kind, counting an uncertain slot against its kind's limit", async () => {
@@ -120,7 +122,7 @@ describe("shared per-device eAPI slots", () => {
     const queuedLimited = slots.acquireDiagnostic(undefined, limitedKind());
     await flush();
     expect(slots.snapshot()).toMatchObject({ active_count: 1, uncertain_count: 1, queued_count: 1 });
-    expect(slots.snapshot().devices).toEqual([{
+    expect(slots.snapshot().devices).toStrictEqual([{
       inventory_hostname: "leaf1", available_count: 0, active_count: 1, uncertain_count: 1, queued_count: 1,
       read_active_count: 0, read_queued_count: 0,
       kinds: {

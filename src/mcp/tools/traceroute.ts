@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { DiagnosticExecutor } from "../../diagnostics/executor.js";
 import { buildJsonToolResult } from "../toolResult.js";
+import type { JsonToolResult } from "../toolResult.js";
 import { strictInputObject } from "./strictInput.js";
 
 export const tracerouteInputSchema = strictInputObject({
@@ -17,7 +18,7 @@ export async function buildTracerouteToolResult(
   args: z.infer<typeof tracerouteInputSchema>,
   executor: DiagnosticExecutor,
   signal?: AbortSignal
-) {
+): Promise<JsonToolResult> {
   const payload = await executor.execute({
     target: args.target,
     request: {

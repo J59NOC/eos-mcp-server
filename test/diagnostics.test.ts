@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Mock } from "vitest";
 import { AppError } from "../src/core/errors.js";
-import type { DiagnosticDeviceRunner, DiagnosticOutcome, PreparedDiagnostic } from "../src/diagnostics/types.js";
+import type { DiagnosticDeviceRunner, DiagnosticObservation, DiagnosticOutcome, PreparedDiagnostic } from "../src/diagnostics/types.js";
 import type { InventoryHostModel } from "../src/inventory/types.js";
 import { DiagnosticExecutor } from "../src/diagnostics/executor.js";
-import type { DiagnosticObservation } from "../src/diagnostics/types.js";
 import { validateInventory } from "../src/inventory/loadInventory.js";
 import { buildListInventoryView } from "../src/inventory/listInventoryView.js";
 import { buildPingToolResult, pingInputSchema } from "../src/mcp/tools/ping.js";
@@ -18,7 +18,7 @@ const destinationOf = (execution: PreparedDiagnostic) => execution.kind === "pin
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
+  const promise = new Promise<T>((_resolve) => { resolve = _resolve; });
   return { promise, resolve };
 }
 
@@ -53,7 +53,7 @@ describe("diagnostic policy and fan-out", () => {
     const result = await validateInventory(await writeTempInventory([
       "hosts:", "  leaf1:", "    ansible_network_os: eos", '    mcp_diagnostics_allowed: "true"'
     ]));
-    expect(result.errors).toEqual(expect.arrayContaining([expect.objectContaining({ code: "inventory_var_type_invalid" })]));
+    expect(result.errors).toStrictEqual(expect.arrayContaining([expect.objectContaining({ code: "inventory_var_type_invalid" })]));
   });
 
   it("reports diagnostic permission in the sanitized inventory view", async () => {
@@ -86,8 +86,8 @@ describe("diagnostic policy and fan-out", () => {
   it("returns ordered per-device findings and execution counts, with raw output opt-in", async () => {
     const executor = new DiagnosticExecutor(await loadSwitchesModel(), buildConfig(), runner(), buildEapiSlots());
     const result = await executor.execute({ ...call, target: "switches" });
-    expect(result.resolved_devices).toEqual(["leaf1", "leaf2"]);
-    expect(result.summary).toEqual({ total_count: 2, success_count: 2, failed_count: 0 });
+    expect(result.resolved_devices).toStrictEqual(["leaf1", "leaf2"]);
+    expect(result.summary).toStrictEqual({ total_count: 2, success_count: 2, failed_count: 0 });
     expect(result.results[0]?.finding).toMatchObject({ reachability: "reachable" });
     expect(result.results[0]).not.toHaveProperty("raw_output");
     expect((await executor.execute({ ...call, includeRaw: true })).results[0]?.raw_output).toBe(output);
@@ -130,7 +130,7 @@ describe("server-wide diagnostic admission and deadlines", () => {
     const model = await loadSwitchesModel();
     vi.useFakeTimers();
     const first = deferred<DiagnosticObservation>();
-    const device = { execute: vi.fn().mockImplementationOnce(() => first.promise).mockResolvedValue(observation) };
+    const device = { execute: vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(observation) };
     const config = buildConfig();
     config.diagnostics.deviceConcurrency = 1;
     config.diagnostics.maxConcurrentDiagnostics = 1;
@@ -214,7 +214,7 @@ describe("server-wide diagnostic admission and deadlines", () => {
     const model = await loadSwitchesModel();
     vi.useFakeTimers();
     const device = unansweredDiagnosticRunner();
-    device.execute.mockImplementationOnce(() => new Promise(() => undefined)).mockResolvedValue(observation);
+    device.execute.mockReturnValueOnce(new Promise(() => {})).mockResolvedValue(observation);
     const config = buildConfig();
     config.diagnostics.deviceConcurrency = 1;
     config.diagnostics.maxConcurrentDiagnostics = 1;
@@ -240,7 +240,7 @@ describe("server-wide diagnostic admission and deadlines", () => {
     const model = await loadSwitchesModel();
     vi.useFakeTimers();
     const first = deferred<DiagnosticObservation>();
-    const device = { execute: vi.fn().mockImplementationOnce(() => first.promise).mockResolvedValue(observation) };
+    const device = { execute: vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(observation) };
     const config = buildConfig();
     config.diagnostics.deviceConcurrency = 1;
     config.diagnostics.maxConcurrentDiagnostics = 1;
@@ -276,17 +276,17 @@ describe("multi-destination ping", () => {
   it("returns one result per host and destination in host-then-destination order", async () => {
     const device = runner();
     const result = await new DiagnosticExecutor(await loadSwitchesModel(), buildConfig(), device, buildEapiSlots()).execute(sweep(["127.0.0.1", "::1"]));
-    expect(result.resolved_devices).toEqual(["leaf1", "leaf2"]);
-    expect(result.summary).toEqual({ total_count: 4, success_count: 4, failed_count: 0 });
+    expect(result.resolved_devices).toStrictEqual(["leaf1", "leaf2"]);
+    expect(result.summary).toStrictEqual({ total_count: 4, success_count: 4, failed_count: 0 });
     expect(result.results.map((entry) => `${entry.inventory_hostname}>${entry.destination}`))
-      .toEqual(["leaf1>127.0.0.1", "leaf1>::1", "leaf2>127.0.0.1", "leaf2>::1"]);
-    expect(result.request).toEqual({ kind: "ping", destinations: ["127.0.0.1", "::1"], count: 3 });
-    expect(dispatched(device).sort()).toEqual(["leaf1>127.0.0.1", "leaf1>::1", "leaf2>127.0.0.1", "leaf2>::1"]);
+      .toStrictEqual(["leaf1>127.0.0.1", "leaf1>::1", "leaf2>127.0.0.1", "leaf2>::1"]);
+    expect(result.request).toStrictEqual({ kind: "ping", destinations: ["127.0.0.1", "::1"], count: 3 });
+    expect(dispatched(device).toSorted()).toStrictEqual(["leaf1>127.0.0.1", "leaf1>::1", "leaf2>127.0.0.1", "leaf2>::1"]);
   });
 
   it("dispatches destinations concurrently up to the shared device concurrency", async () => {
     vi.useFakeTimers();
-    const pendingObservations: Array<ReturnType<typeof deferred<DiagnosticObservation>>> = [];
+    const pendingObservations: ReturnType<typeof deferred<DiagnosticObservation>>[] = [];
     const device = { execute: vi.fn(() => {
       const pendingObservation = deferred<DiagnosticObservation>();
       pendingObservations.push(pendingObservation);
@@ -305,7 +305,7 @@ describe("multi-destination ping", () => {
     expect(device.execute).toHaveBeenCalledTimes(3);
     pendingObservations[1]?.resolve(observation);
     pendingObservations[2]?.resolve(observation);
-    expect((await running).summary).toEqual({ total_count: 3, success_count: 3, failed_count: 0 });
+    expect((await running).summary).toStrictEqual({ total_count: 3, success_count: 3, failed_count: 0 });
   });
 
   it("isolates an execution failure to its own destination", async () => {
@@ -317,7 +317,7 @@ describe("multi-destination ping", () => {
     }) };
     const result = await new DiagnosticExecutor(await loadSwitchesModel(), buildConfig(), device, buildEapiSlots())
       .execute({ ...call, request: { kind: "ping", destinations: ["127.0.0.1", "127.0.0.2", "127.0.0.3"] } });
-    expect(result.summary).toEqual({ total_count: 3, success_count: 2, failed_count: 1 });
+    expect(result.summary).toStrictEqual({ total_count: 3, success_count: 2, failed_count: 1 });
     expect(result.results[1]).toMatchObject({ destination: "127.0.0.2", status: "failed", error_code: "diagnostic_test_failure" });
     expect(result.results[1]).not.toHaveProperty("finding");
   });
@@ -343,7 +343,7 @@ describe("multi-destination ping", () => {
     const device = runner();
     const result = await new DiagnosticExecutor(await loadSwitchesModel(), buildConfig(), device, buildEapiSlots())
       .execute({ ...call, request: { kind: "ping", destinations: ["192.0.2.1", "::ffff:192.0.2.1", "2001:DB8::1"] } });
-    expect(result.results.map((entry) => entry.destination)).toEqual(["192.0.2.1", "::ffff:192.0.2.1", "2001:DB8::1"]);
+    expect(result.results.map((entry) => entry.destination)).toStrictEqual(["192.0.2.1", "::ffff:192.0.2.1", "2001:DB8::1"]);
     expect(device.execute).toHaveBeenCalledTimes(3);
   });
 
@@ -385,7 +385,7 @@ describe("multi-destination ping", () => {
   it("rejects the removed single destination field with guidance", () => {
     const parsed = pingInputSchema.safeParse({ target: "leaf1", destination: "127.0.0.1" });
     expect(parsed.success).toBe(false);
-    expect(parsed.error?.issues).toEqual(expect.arrayContaining([
+    expect(parsed.error?.issues).toStrictEqual(expect.arrayContaining([
       expect.objectContaining({ path: ["destinations"] }),
       expect.objectContaining({ code: "unrecognized_keys", message: expect.stringContaining("destinations: [\"<ip or name>\"]") })
     ]));

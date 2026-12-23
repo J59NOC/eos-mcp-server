@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { EapiDeviceReader } from "../src/connection/eosDeviceReader.js";
 import { AppError } from "../src/core/errors.js";
@@ -20,8 +21,11 @@ const connectionDefaults = { ansibleUser: "admin", mcpPasswordEnv: "EOS_MCP_PASS
 
 async function waitForCondition(condition: () => boolean): Promise<void> {
   for (let attempt = 0; attempt < 200; attempt += 1) {
-    if (condition()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    if (condition()) {
+      return;
+    }
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Polling must wait between attempts.
+    await delay(5);
   }
   throw new Error("condition was not met in time");
 }
@@ -41,7 +45,7 @@ describe("read cancellation through the shared eAPI slots", () => {
 
     const callerAbort = new AbortController();
     const cancelledReadOutcome = runShow(model, config, showVersionOptions, reader, callerAbort.signal).then(
-      () => undefined,
+      () => {},
       (error: unknown) => error
     );
     await waitForCondition(() => slots.snapshot().devices.some((device) => device.read_queued_count === 1));
@@ -71,7 +75,7 @@ describe("read cancellation through the shared eAPI slots", () => {
       return { runShowCommands: mockRunShowCommands(async () => []) };
     }
 
-    const builders: Array<[string, (reader: ReturnType<typeof neverCalledReader>) => Promise<unknown>]> = [
+    const builders: [string, (reader: ReturnType<typeof neverCalledReader>) => Promise<unknown>][] = [
       ["eos_probe_devices", (reader) =>
         buildProbeDevicesToolResult(model, config, { target: "leaf1", include_raw: false }, reader, alreadyAborted)],
       ["eos_run_show", (reader) =>

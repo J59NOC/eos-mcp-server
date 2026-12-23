@@ -70,7 +70,7 @@ describe("inventory validation", () => {
 
     const result = await validateInventory(filePath);
     expect(result.ok).toBe(false);
-    expect(result.errors).toEqual(
+    expect(result.errors).toStrictEqual(
       expect.arrayContaining([
         expect.objectContaining({
           code: "inventory_var_type_invalid",
@@ -99,7 +99,7 @@ describe("inventory validation", () => {
 
     const result = await validateInventory(filePath);
     expect(result.ok).toBe(false);
-    expect(result.errors).toEqual(
+    expect(result.errors).toStrictEqual(
       expect.arrayContaining([
         expect.objectContaining({ code: "inventory_var_type_invalid", path: "vars.ansible_network_os" }),
         expect.objectContaining({ code: "inventory_var_type_invalid", path: "vars.mcp_validate_certs" }),
@@ -108,6 +108,22 @@ describe("inventory validation", () => {
         expect.objectContaining({ code: "inventory_var_type_invalid", path: "hosts.leaf1.mcp_password_env" })
       ])
     );
+  });
+
+  it.each([
+    { version: "{major: 2}", shown: '{"major":2}' },
+    { version: "[2]", shown: "[2]" },
+    { version: "'1'", shown: '"1"' },
+    { version: ".nan", shown: "NaN" }
+  ])("shows the unsupported inventory version $version", async ({ version, shown }) => {
+    const filePath = await writeTempInventory([`version: ${version}`, "hosts:", "  leaf1:", "    ansible_network_os: eos"]);
+
+    const result = await validateInventory(filePath);
+    expect(result.errors).toContainEqual({
+      code: "inventory_version_invalid",
+      message: `Unsupported simplified inventory version: ${shown}`,
+      path: "version"
+    });
   });
 
   it("rejects unknown structural keys in simplified groups", async () => {
@@ -127,8 +143,34 @@ describe("inventory validation", () => {
     expect(result.errors.some((error) => error.message.includes("badkey"))).toBe(true);
   });
 
+  const bareMention = ["    BARE:", "      hosts:", "        leaf1:"];
+  const definitionWithVars = (group: string, address: string) => [`    ${group}:`, "      hosts:", "        leaf1:", `          ansible_host: ${address}`];
+
+  it.each([
+    { order: "before", groups: [...bareMention, ...definitionWithVars("DEFINED", "10.0.0.1")] },
+    { order: "after", groups: [...definitionWithVars("DEFINED", "10.0.0.1"), ...bareMention] }
+  ])("accepts a canonical host listed without vars $order its definition", async ({ groups }) => {
+    const filePath = await writeTempInventory(["all:", "  vars:", "    ansible_network_os: eos", "  children:", ...groups]);
+
+    const model = await loadInventoryModel(filePath);
+    expect(model.hostMap.get("leaf1")?.resolvedEndpoint).toBe("10.0.0.1");
+    expect(model.hostMap.get("leaf1")?.groupMemberships).toStrictEqual(["BARE", "DEFINED"]);
+  });
+
+  it("rejects a canonical host defined with vars in two groups, even after a mention without vars", async () => {
+    const filePath = await writeTempInventory([
+      "all:", "  vars:", "    ansible_network_os: eos", "  children:",
+      ...bareMention, ...definitionWithVars("FIRST", "10.0.0.1"), ...definitionWithVars("SECOND", "10.0.0.2")
+    ]);
+
+    const result = await validateInventory(filePath);
+    expect(result.errors.map(({ code, path }) => ({ code, path }))).toStrictEqual([
+      { code: "inventory_host_duplicate_definition", path: "SECOND.hosts.leaf1" }
+    ]);
+  });
+
   it("preserves hosts when a canonical group is referenced under multiple parents with null body", async () => {
-    process.env.EOS_MCP_PASSWORD = "secret";
+    process.env["EOS_MCP_PASSWORD"] = "secret";
     const filePath = await writeTempInventory([
       "all:",
       "  vars:",
@@ -173,11 +215,11 @@ describe("inventory validation", () => {
     expect(leaf1!.groupMemberships).toContain("DC1");
     expect(leaf1!.groupMemberships).toContain("FABRIC");
     expect(leaf1!.groupMemberships).toContain("NETWORK_SERVICES");
-    delete process.env.EOS_MCP_PASSWORD;
+    delete process.env["EOS_MCP_PASSWORD"];
   });
 
   it("accepts canonical hosts with null bodies as empty host vars", async () => {
-    process.env.EOS_MCP_PASSWORD = "secret";
+    process.env["EOS_MCP_PASSWORD"] = "secret";
     const filePath = await writeTempInventory([
       "all:",
       "  vars:",
@@ -192,10 +234,10 @@ describe("inventory validation", () => {
     ]);
 
     const model = await loadInventoryModel(filePath);
-    expect(model.hosts.map((host) => host.inventoryHostname)).toEqual(["leaf1", "leaf2"]);
-    expect(model.hostMap.get("leaf1")?.effectiveVars.ansible_user).toBe("admin");
-    expect(model.groupMap.get("leafs")?.resolvedHosts).toEqual(["leaf1", "leaf2"]);
-    delete process.env.EOS_MCP_PASSWORD;
+    expect(model.hosts.map((host) => host.inventoryHostname)).toStrictEqual(["leaf1", "leaf2"]);
+    expect(model.hostMap.get("leaf1")?.effectiveVars["ansible_user"]).toBe("admin");
+    expect(model.groupMap.get("leafs")?.resolvedHosts).toStrictEqual(["leaf1", "leaf2"]);
+    delete process.env["EOS_MCP_PASSWORD"];
   });
 
   it("rejects unknown top-level keys in canonical inventory", async () => {
@@ -213,7 +255,7 @@ describe("inventory validation", () => {
   });
 
   it("merges hosts when a canonical group is defined in two places with hosts", async () => {
-    process.env.EOS_MCP_PASSWORD = "secret";
+    process.env["EOS_MCP_PASSWORD"] = "secret";
     const filePath = await writeTempInventory([
       "all:",
       "  vars:",
@@ -238,13 +280,13 @@ describe("inventory validation", () => {
     const model = await loadInventoryModel(filePath);
     const sharedGroup = model.groupMap.get("SHARED_GROUP");
     expect(sharedGroup).toBeDefined();
-    expect(sharedGroup!.hosts.sort()).toEqual(["host1", "host2"]);
-    expect(sharedGroup!.resolvedHosts.sort()).toEqual(["host1", "host2"]);
-    delete process.env.EOS_MCP_PASSWORD;
+    expect(sharedGroup!.hosts.toSorted()).toStrictEqual(["host1", "host2"]);
+    expect(sharedGroup!.resolvedHosts.toSorted()).toStrictEqual(["host1", "host2"]);
+    delete process.env["EOS_MCP_PASSWORD"];
   });
 
   it("merges vars when a canonical group appears multiple times", async () => {
-    process.env.EOS_MCP_PASSWORD = "secret";
+    process.env["EOS_MCP_PASSWORD"] = "secret";
     const filePath = await writeTempInventory([
       "all:",
       "  vars:",
@@ -272,10 +314,10 @@ describe("inventory validation", () => {
     const model = await loadInventoryModel(filePath);
     const host1 = model.hostMap.get("host1");
     expect(host1).toBeDefined();
-    expect(host1!.effectiveVars.custom_var).toBe("from_a");
-    expect(host1!.effectiveVars.shared_var).toBe("overridden");
-    expect(host1!.effectiveVars.another_var).toBe("from_b");
-    delete process.env.EOS_MCP_PASSWORD;
+    expect(host1!.effectiveVars["custom_var"]).toBe("from_a");
+    expect(host1!.effectiveVars["shared_var"]).toBe("overridden");
+    expect(host1!.effectiveVars["another_var"]).toBe("from_b");
+    delete process.env["EOS_MCP_PASSWORD"];
   });
 
   it("rejects conflicting platform declarations", async () => {
@@ -340,7 +382,7 @@ describe("packet capture permission", () => {
       "hosts:", "  leaf1:", "    ansible_network_os: eos", '    mcp_packet_capture_allowed: "true"'
     ]));
     expect(result.ok).toBe(false);
-    expect(result.errors).toEqual(expect.arrayContaining([expect.objectContaining({
+    expect(result.errors).toStrictEqual(expect.arrayContaining([expect.objectContaining({
       code: "inventory_var_type_invalid", path: "hosts.leaf1.mcp_packet_capture_allowed"
     })]));
   });

@@ -50,9 +50,9 @@ describe("diagnostic completion response correlation", () => {
   });
 
   it.each([
-    ["missing ID", (id: string) => ({ jsonrpc: "2.0", result })],
-    ["null ID", (id: string) => ({ jsonrpc: "2.0", id: null, result })],
-    ["another request's ID", (id: string) => ({ jsonrpc: "2.0", id: "stale-request", result })],
+    ["missing ID", (_id: string) => ({ jsonrpc: "2.0", result })],
+    ["null ID", (_id: string) => ({ jsonrpc: "2.0", id: null, result })],
+    ["another request's ID", (_id: string) => ({ jsonrpc: "2.0", id: "stale-request", result })],
     ["missing protocol version", (id: string) => ({ id, result })],
     ["wrong protocol version", (id: string) => ({ jsonrpc: "1.0", id, result })]
   ] as const)("does not treat a response with %s as completion", async (_label, payload) => {

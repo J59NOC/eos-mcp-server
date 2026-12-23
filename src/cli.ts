@@ -58,8 +58,8 @@ export function parseCliArgs(argv: string[]): CliOptions {
   }
 
   let explicitCommand = false;
-  if (first !== undefined && COMMAND_NAMES.has(first)) {
-    command = first as CommandName;
+  if (first !== undefined && isCommandName(first)) {
+    command = first;
     explicitCommand = true;
     index = 1;
   }
@@ -74,13 +74,15 @@ export function parseCliArgs(argv: string[]): CliOptions {
 
     switch (arg) {
       case "--help":
-      case "-h":
+      case "-h": {
         options.help = true;
         return options;
+      }
       case "--version":
-      case "-V":
+      case "-V": {
         options.version = true;
         return options;
+      }
       case "--config": {
         const value = argv[index + 1];
         if (!value) {
@@ -108,14 +110,16 @@ export function parseCliArgs(argv: string[]): CliOptions {
         index += 2;
         break;
       }
-      case "--json":
+      case "--json": {
         options.json = true;
         index += 1;
         break;
-      case "--inventory-only":
+      }
+      case "--inventory-only": {
         options.inventoryOnly = true;
         index += 1;
         break;
+      }
       case "--target": {
         const value = argv[index + 1];
         if (!value) {
@@ -125,12 +129,17 @@ export function parseCliArgs(argv: string[]): CliOptions {
         index += 2;
         break;
       }
-      default:
+      default: {
         throw new AppError("cli_unknown_argument", `Unknown argument: ${arg}`);
+      }
     }
   }
 
   return options;
+}
+
+function isCommandName(value: string): value is CommandName {
+  return COMMAND_NAMES.has(value);
 }
 
 function assertOptionAllowed(command: CommandName, option: string): void {

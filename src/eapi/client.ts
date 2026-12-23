@@ -1,18 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { AppError, getErrorCode } from "../core/errors.js";
 import { isObject } from "../utils/value.js";
-import {
-  hasEapiResultArray,
-  parseEapiRunCmdsResponse,
-  type EapiConnectionConfig,
-  type EapiJsonRpcRequest,
-  type EapiOutputFormat,
-  type EapiOutputMode,
-  type EosCommandResult,
-  type RunShowCommandOptions,
-  type RunTextCommandOptions
-} from "./types.js";
-import { NodeHttpsEapiTransport, type EapiTransport } from "./transport.js";
+import { hasEapiResultArray, parseEapiRunCmdsResponse } from "./types.js";
+import type { EapiConnectionConfig, EapiJsonRpcRequest, EapiOutputFormat, EapiOutputMode, EosCommandResult, RunShowCommandOptions, RunTextCommandOptions } from "./types.js";
+import { NodeHttpsEapiTransport } from "./transport.js";
+import type { EapiTransport } from "./transport.js";
 
 export class EapiClient {
   private readonly transport: EapiTransport;
@@ -99,7 +91,7 @@ export class EapiClient {
     }
 
     const payload = await parseJsonResponse(response, connection);
-    if (!isObject(payload) || payload.jsonrpc !== "2.0" || payload.id !== requestBody.id) {
+    if (!isObject(payload) || payload["jsonrpc"] !== "2.0" || payload["id"] !== requestBody.id) {
       throw new AppError("eapi_response_uncorrelated", "EOS response must use JSON-RPC 2.0 and match the exact request ID; remote completion is unknown");
     }
     if (Object.hasOwn(payload, "result") === Object.hasOwn(payload, "error")) {
@@ -143,14 +135,14 @@ function extractStrictTextOutput(entry: unknown, command: string): string {
     return entry;
   }
 
-  if (isObject(entry) && typeof entry.output === "string") {
-    return entry.output;
+  if (isObject(entry) && typeof entry["output"] === "string") {
+    return entry["output"];
   }
 
   throw new AppError("eapi_text_output_invalid", `Unexpected text output payload for command ${command}`);
 }
 
-async function parseJsonResponse(response: { json(): Promise<unknown> }, connection: EapiConnectionConfig): Promise<unknown> {
+async function parseJsonResponse(response: { json: () => Promise<unknown> }, connection: EapiConnectionConfig): Promise<unknown> {
   try {
     return await response.json();
   } catch (error) {
@@ -167,7 +159,7 @@ function classifyTransportError(error: unknown, signal: AbortSignal, connection:
   }
 
   if (signal.aborted) {
-    const reason = signal.reason;
+    const reason: unknown = signal.reason;
     if (reason instanceof AppError) {
       return reason;
     }
@@ -206,13 +198,13 @@ function stripEnableResult(payload: unknown): unknown {
 }
 
 function throwIfJsonRpcError(payload: unknown): void {
-  if (!isObject(payload) || !isObject(payload.error)) {
+  if (!isObject(payload) || !isObject(payload["error"])) {
     return;
   }
 
-  const message = typeof payload.error.message === "string" ? payload.error.message : "EOS eAPI JSON-RPC error";
-  const code = typeof payload.error.code === "number" || typeof payload.error.code === "string" ? payload.error.code : "unknown";
-  const data = payload.error.data;
+  const message = typeof payload["error"]["message"] === "string" ? payload["error"]["message"] : "EOS eAPI JSON-RPC error";
+  const code = typeof payload["error"]["code"] === "number" || typeof payload["error"]["code"] === "string" ? payload["error"]["code"] : "unknown";
+  const data = payload["error"]["data"];
   const details = data === undefined ? "" : `; data=${JSON.stringify(data)}`;
   const { errorCode, hint } = classifyJsonRpcError(message, data, code);
   const jsonRpcText = `EOS eAPI JSON-RPC error ${String(code)}: ${message}${details}`;
@@ -229,7 +221,7 @@ export const EVENT_MONITOR_NOT_RUNNING_HINT =
  * EOS conditions named for every tool. An entry matches when the JSON-RPC error code equals `jsonRpcCode` and its
  * `signature` appears (case-insensitively) in the per-command `errors` strings of the JSON-RPC error data.
  */
-const KNOWN_EOS_ERRORS: ReadonlyArray<{ errorCode: string; jsonRpcCode: number; signature: string; hint: string }> = [
+const KNOWN_EOS_ERRORS: readonly { errorCode: string; jsonRpcCode: number; signature: string; hint: string }[] = [
   {
     errorCode: "event_monitor_not_running",
     jsonRpcCode: 1000,
@@ -265,8 +257,8 @@ function extractJsonRpcErrorDataStrings(data: unknown): { topLevelStrings: strin
   for (const dataEntry of data) {
     if (typeof dataEntry === "string") {
       topLevelStrings.push(dataEntry);
-    } else if (isObject(dataEntry) && Array.isArray(dataEntry.errors)) {
-      for (const errorText of dataEntry.errors) {
+    } else if (isObject(dataEntry) && Array.isArray(dataEntry["errors"])) {
+      for (const errorText of dataEntry["errors"]) {
         if (typeof errorText === "string") {
           commandErrorStrings.push(errorText);
         }

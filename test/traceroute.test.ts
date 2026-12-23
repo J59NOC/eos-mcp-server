@@ -34,7 +34,7 @@ const silentPath = `traceroute to 10.255.0.4 (10.255.0.4), 30 hops max, 60 byte 
 
 const prepared = (destination = "10.255.0.4") => prepareTraceroute({ kind: "traceroute", destination });
 const parse = (output: string) => parseTracerouteOutput(output);
-const failureOf = (output: string) => {
+const failureOf = (output: string): unknown => {
   try {
     parse(output);
   } catch (error) {
@@ -110,7 +110,7 @@ describe("traceroute validation and command compilation", () => {
 
 describe("traceroute output interpretation", () => {
   it("parses an answering path as reached with per-probe addresses and RTTs", () => {
-    expect(parse(answeringPath)).toEqual({
+    expect(parse(answeringPath)).toStrictEqual({
       kind: "traceroute", path: "reached", resolved_address: "10.255.0.4",
       hops: [
         { hop: 1, responses: [
@@ -127,14 +127,14 @@ describe("traceroute output interpretation", () => {
     const finding = parse(internetPath);
     expect(finding.path).toBe("unreached");
     expect(finding.resolved_address).toBe("192.0.2.1");
-    expect(finding.hops.map((hop) => hop.hop)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    expect(finding.hops[0]?.responses[0]).toEqual({ address: "172.20.20.1", name: "_gateway", rtt_ms: 0.06 });
-    expect(finding.hops[2]?.responses.map((response) => response?.address)).toEqual(["10.112.235.250", "10.112.235.251", "10.112.235.250"]);
+    expect(finding.hops.map((hop) => hop.hop)).toStrictEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(finding.hops[0]?.responses[0]).toStrictEqual({ address: "172.20.20.1", name: "_gateway", rtt_ms: 0.06 });
+    expect(finding.hops[2]?.responses.map((response) => response?.address)).toStrictEqual(["10.112.235.250", "10.112.235.251", "10.112.235.250"]);
     // A probe with only an RTT repeats the previous responder.
-    expect(finding.hops[5]?.responses).toEqual([
+    expect(finding.hops[5]?.responses).toStrictEqual([
       { address: "96.108.99.245", rtt_ms: 15.19 }, { address: "96.108.99.249", rtt_ms: 15.291 }, { address: "96.108.99.249", rtt_ms: 15.26 }
     ]);
-    expect(finding.hops[6]?.responses).toEqual([
+    expect(finding.hops[6]?.responses).toStrictEqual([
       { address: "96.110.41.73", rtt_ms: 15.205, marker: "!N" }, { address: "68.86.93.137", rtt_ms: 16.886, marker: "!N" }, null
     ]);
   });
@@ -151,7 +151,7 @@ describe("traceroute output interpretation", () => {
   it("parses a name destination header and reverse names, taking the address from the parentheses", () => {
     const finding = parse("traceroute to localhost (127.0.0.1), 30 hops max, 60 byte packets\n 1  localhost.localdomain (127.0.0.1)  0.031 ms  0.006 ms  0.005 ms\n");
     expect(finding).toMatchObject({ path: "reached", resolved_address: "127.0.0.1" });
-    expect(finding.hops[0]?.responses[0]).toEqual({ address: "127.0.0.1", name: "localhost.localdomain", rtt_ms: 0.031 });
+    expect(finding.hops[0]?.responses[0]).toStrictEqual({ address: "127.0.0.1", name: "localhost.localdomain", rtt_ms: 0.031 });
   });
 
   it("parses IPv6 traces, comparing addresses canonically", () => {
@@ -163,7 +163,7 @@ describe("traceroute output interpretation", () => {
   it.each(["!H", "!N", "!P", "!S", "!F-1500", "!X", "!V", "!C", "!13", "!<10>"])("keeps marker %s and still counts the destination as reached", (marker) => {
     const finding = parse(`traceroute to 10.0.0.9 (10.0.0.9), 30 hops max, 60 byte packets\n 1  10.0.0.1 (10.0.0.1)  1.0 ms  1.1 ms\n 2  10.0.0.9 (10.0.0.9)  2.0 ms ${marker}  2.1 ms ${marker} *\n`);
     expect(finding.path).toBe("reached");
-    expect(finding.hops[1]?.responses).toEqual([
+    expect(finding.hops[1]?.responses).toStrictEqual([
       { address: "10.0.0.9", rtt_ms: 2, marker }, { address: "10.0.0.9", rtt_ms: 2.1, marker }, null
     ]);
   });
@@ -187,7 +187,7 @@ describe("traceroute output interpretation", () => {
     const viaLinkLocal = parse("traceroute to 2001:db8::9 (2001:db8::9), 30 hops max, 80 byte packets\n" +
       " 1  fe80::1%Ethernet1 (fe80::1%Ethernet1)  1 ms  1 ms  1 ms\n 2  2001:db8::9 (2001:db8::9)  2 ms  2 ms  2 ms\n");
     expect(viaLinkLocal.path).toBe("reached");
-    expect(viaLinkLocal.hops[0]?.responses[0]).toEqual({ address: "fe80::1%Ethernet1", rtt_ms: 1 });
+    expect(viaLinkLocal.hops[0]?.responses[0]).toStrictEqual({ address: "fe80::1%Ethernet1", rtt_ms: 1 });
     // A scoped last hop is a different address from an unscoped destination, so the path is unreached, not a crash.
     expect(parse("traceroute to 2001:db8::9 (2001:db8::9), 30 hops max, 80 byte packets\n 1  fe80::1%Ethernet1 (fe80::1%Ethernet1)  1 ms\n").path)
       .toBe("unreached");
@@ -280,9 +280,9 @@ describe("traceroute execution lifecycle", () => {
     const device = { execute: vi.fn<DiagnosticDeviceRunner["execute"]>(async () => observation) };
     const executor = new DiagnosticExecutor(await loadSwitchesModel(), buildConfig(), device, buildEapiSlots());
     const result = await executor.execute({ ...call, request: { kind: "traceroute", destinations: ["10.255.0.4", "leaf2"], source: "10.255.0.3" } });
-    expect(result.request).toEqual({ kind: "traceroute", destinations: ["10.255.0.4", "leaf2"], source: "10.255.0.3" });
-    expect(result.summary).toEqual({ total_count: 4, success_count: 4, failed_count: 0 });
-    expect(result.results.map((entry) => [entry.inventory_hostname, entry.destination, entry.finding?.kind])).toEqual([
+    expect(result.request).toStrictEqual({ kind: "traceroute", destinations: ["10.255.0.4", "leaf2"], source: "10.255.0.3" });
+    expect(result.summary).toStrictEqual({ total_count: 4, success_count: 4, failed_count: 0 });
+    expect(result.results.map((entry) => [entry.inventory_hostname, entry.destination, entry.finding?.kind])).toStrictEqual([
       ["leaf1", "10.255.0.4", "traceroute"], ["leaf1", "leaf2", "traceroute"],
       ["leaf2", "10.255.0.4", "traceroute"], ["leaf2", "leaf2", "traceroute"]
     ]);
@@ -310,7 +310,7 @@ describe("traceroute execution lifecycle", () => {
       request: { kind: "traceroute", destinations: ["10.255.0.4", silentDestination, unresolvableName] }
     });
 
-    expect(result.summary).toEqual({ total_count: 3, success_count: 2, failed_count: 1 });
+    expect(result.summary).toStrictEqual({ total_count: 3, success_count: 2, failed_count: 1 });
     const entryFor = (destination: string) => result.results.find((entry) => entry.destination === destination);
     expect(entryFor("10.255.0.4")).toMatchObject({
       status: "success", finding: { kind: "traceroute", path: "reached", resolved_address: "10.255.0.4" }
@@ -354,7 +354,7 @@ describe("traceroute execution lifecycle", () => {
     const config = singleSlotConfig();
     const executor = new DiagnosticExecutor(await loadSwitchesModel(), config, device, buildEapiSlots(config));
     const limited = await executor.execute({ ...call, target: "leaf1", includeRaw: true });
-    expect(limited.summary).toEqual({ total_count: 1, success_count: 0, failed_count: 1 });
+    expect(limited.summary).toStrictEqual({ total_count: 1, success_count: 0, failed_count: 1 });
     expect(limited.results[0]).toMatchObject({
       status: "failed", error_code: "traceroute_device_time_limit_reached", destination: "10.255.0.4",
       message: expect.stringMatching(/tracerouteTimeoutMs.*no hops are returned.*reverse DNS/s)
@@ -389,7 +389,7 @@ describe("traceroute execution lifecycle", () => {
 
   it("bounds the whole call by tracerouteOverallOperationTimeoutMs rather than ping's deadline", async () => {
     vi.useFakeTimers();
-    const device = { execute: vi.fn<DiagnosticDeviceRunner["execute"]>(() => new Promise<never>(() => undefined)) };
+    const device = { execute: vi.fn<DiagnosticDeviceRunner["execute"]>(() => new Promise<never>(() => {})) };
     const config = buildConfig();
     config.diagnostics.overallOperationTimeoutMs = 50;
     config.diagnostics.tracerouteOverallOperationTimeoutMs = 20_000;
@@ -405,7 +405,7 @@ describe("traceroute execution lifecycle", () => {
   });
 
   it("shares deviceConcurrency with other diagnostics: no traceroute-specific per-device limit", () => {
-    expect(tracerouteDiagnostic.perDeviceLimit).toBeUndefined();
+    expect(tracerouteDiagnostic).not.toHaveProperty("perDeviceLimit");
   });
 });
 
@@ -422,10 +422,10 @@ describe("traceroute eAPI plan", () => {
     config.diagnostics.nativeRequestTimeout = nativeRequestTimeout;
     const runner = new EapiDiagnosticRunner(config, new EapiClient(echoRpcTransport({ postJson })));
     const request = prepareTraceroute({ kind: "traceroute", destination: "10.255.0.4", source: "10.255.0.3", vrf: "default" });
-    expect(await runner.execute(host, request, context())).toEqual({ end: "output", output: answeringPath });
+    await expect(runner.execute(host, request, context())).resolves.toStrictEqual({ end: "output", output: answeringPath });
     const [connection, body] = postJson.mock.calls[0] ?? [];
     expect(connection).toMatchObject({ timeoutMs: 50_000 });
-    expect(JSON.parse(String(body)).params).toEqual({
+    expect(JSON.parse(String(body)).params).toStrictEqual({
       version: 1, format: "text", cmds: ["traceroute vrf default ip 10.255.0.4 source 10.255.0.3"], requestTimeout: 45
     });
   });
@@ -452,15 +452,15 @@ describe("traceroute eAPI plan", () => {
     const config = buildConfig();
     const postJson = timeLimitReply([{ errors: ["Command exceeded its allowed time limit"] }]);
     const runner = new EapiDiagnosticRunner(config, new EapiClient(echoRpcTransport({ postJson })));
-    expect(await runner.execute(host, prepared(), context())).toEqual({ end: "device_time_limit" });
-    expect(JSON.parse(String(postJson.mock.calls[0]?.[1])).params.cmds).toEqual(["traceroute ip 10.255.0.4"]);
+    await expect(runner.execute(host, prepared(), context())).resolves.toStrictEqual({ end: "device_time_limit" });
+    expect(JSON.parse(String(postJson.mock.calls[0]?.[1])).params.cmds).toStrictEqual(["traceroute ip 10.255.0.4"]);
   });
 
   it("treats a timer reply shaped for a different command sequence as unknown completion", async () => {
     const config = buildConfig();
     const postJson = timeLimitReply([{ output: "" }, { errors: ["Command exceeded its allowed time limit"] }]);
     const runner = new EapiDiagnosticRunner(config, new EapiClient(echoRpcTransport({ postJson })));
-    expect(await runner.execute(host, prepared(), context())).toMatchObject({ end: "failed", remote: "unknown" });
+    await expect(runner.execute(host, prepared(), context())).resolves.toMatchObject({ end: "failed", remote: "unknown" });
   });
 
   it("runs end to end through the executor, naming the failure for a device timer", async () => {

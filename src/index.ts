@@ -65,12 +65,14 @@ async function main(): Promise<void> {
       const inventoryModel = await loadInventoryModel(config.inventoryPath);
       validateStartupConnections(config, inventoryModel);
       await startMcpServer(config, inventoryModel);
-      return;
+      break;
     }
   }
 }
 
-main().catch((error) => {
+try {
+  await main();
+} catch (error) {
   console.error(toErrorMessage(error));
   process.exitCode = 1;
-});
+}

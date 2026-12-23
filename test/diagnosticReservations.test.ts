@@ -4,6 +4,7 @@ import { DiagnosticExecutor } from "../src/diagnostics/executor.js";
 import type { DiagnosticDeviceRunner, DiagnosticObservation, DiagnosticOutcome } from "../src/diagnostics/types.js";
 import { buildGetServerInfoToolResult } from "../src/mcp/tools/getServerInfo.js";
 import { buildConfig, buildEapiSlots, buildInventoryModel, pingObservation as observation } from "./helpers.js";
+
 const call = { target: "leaf1", request: { kind: "ping" as const, destinations: ["127.0.0.1"] } };
 
 afterEach(() => {
@@ -34,8 +35,8 @@ describe("time-bounded diagnostic reservations", () => {
       reservations: [{ inventory_hostname: "leaf1", diagnostic: "ping", state: "uncertain", reason_code: "eapi_transport_error" }]
     });
     const reservation = capacity.reservations[0];
-    expect(reservation?.reservation_id).toEqual(expect.any(String));
-    expect(reservation?.reserved_at).toEqual(expect.any(String));
+    expect(reservation?.reservation_id).toStrictEqual(expect.any(String));
+    expect(reservation?.reserved_at).toStrictEqual(expect.any(String));
     expect(Date.parse(reservation?.releases_at ?? "") - Date.parse(reservation?.uncertain_since ?? ""))
       .toBe(config.diagnostics.commandTimeoutMs);
     expect(JSON.stringify(capacity)).not.toContain("127.0.0.1");
@@ -94,7 +95,7 @@ describe("time-bounded diagnostic reservations", () => {
     const config = buildConfig();
     config.diagnostics.deviceConcurrency = 1;
     config.diagnostics.maxConcurrentDiagnostics = 1;
-    const runner = { execute: vi.fn<DiagnosticDeviceRunner["execute"]>().mockReturnValueOnce(lateAnswer).mockReturnValue(new Promise(() => undefined)) };
+    const runner = { execute: vi.fn<DiagnosticDeviceRunner["execute"]>().mockReturnValueOnce(lateAnswer).mockReturnValue(new Promise(() => {})) };
     const executor = new DiagnosticExecutor(buildInventoryModel({ diagnosticsAllowed: true }), config, runner, buildEapiSlots(config));
     const controller = new AbortController();
     const cancelled = executor.execute({ ...call, signal: controller.signal });
@@ -103,7 +104,7 @@ describe("time-bounded diagnostic reservations", () => {
     controller.abort();
     await rejected;
     await vi.advanceTimersByTimeAsync(config.diagnostics.commandTimeoutMs);
-    void executor.execute(call).catch(() => undefined);
+    void executor.execute(call).catch(() => {});
     await vi.advanceTimersByTimeAsync(0);
     expect(runner.execute).toHaveBeenCalledTimes(2);
     answer(observation);
@@ -150,10 +151,12 @@ describe("time-bounded diagnostic reservations", () => {
             setTimeout(() => reject(new AppError("eapi_request_timeout", "HTTP response lost")), 35_000);
           });
         }
-        return new Promise((resolve) => setTimeout(() => {
-          active -= 1;
-          resolve(observation);
-        }, replacementRunMs));
+        return new Promise((resolve) => {
+          setTimeout(() => {
+            active -= 1;
+            resolve(observation);
+          }, replacementRunMs);
+        });
       }
     };
     const config = buildConfig();

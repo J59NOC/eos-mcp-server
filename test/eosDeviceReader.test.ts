@@ -36,6 +36,6 @@ describe("EapiDeviceReader", () => {
       "json",
       undefined
     );
-    expect(result[0]?.output).toEqual({ version: "4.32.1F" });
+    expect(result[0]?.output).toStrictEqual({ version: "4.32.1F" });
   });
 });

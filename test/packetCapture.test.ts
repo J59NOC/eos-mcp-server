@@ -67,8 +67,8 @@ describe("packet capture validation and command compilation", () => {
     { label: "carriage return", filter: "icmp\rshow version" },
     { label: "tab", filter: "icmp\tor arp" },
     { label: "NUL", filter: "icmp\u0000" },
-    { label: "DEL", filter: "icmp\u007f" },
-    { label: "escape", filter: "icmp\u001b[2J" }
+    { label: "DEL", filter: "icmp\u007F" },
+    { label: "escape", filter: "icmp\u001B[2J" }
   ])("rejects a $label filter before dispatch", ({ filter }) => {
     expect(() => preparePacketCapture({ kind: "packet_capture", interface: "any", filter }, settings))
       .toThrow(expect.objectContaining({ code: "packet_capture_filter_invalid" }));
@@ -81,12 +81,12 @@ describe("packet capture validation and command compilation", () => {
       .toMatchObject({ packet_count: 1000, window_seconds: 60 });
   });
 
-  it.each([0, -1, 1.5, 1001, NaN, Infinity])("rejects packet count %s", (packetCount) => {
+  it.each([0, -1, 1.5, 1001, Number.NaN, Infinity])("rejects packet count %s", (packetCount) => {
     expect(() => preparePacketCapture({ kind: "packet_capture", interface: "any", packet_count: packetCount }, settings))
       .toThrow(expect.objectContaining({ code: "packet_capture_count_invalid" }));
   });
 
-  it.each([0, -1, 1.5, 61, NaN, Infinity])("rejects window %s seconds", (windowSeconds) => {
+  it.each([0, -1, 1.5, 61, Number.NaN, Infinity])("rejects window %s seconds", (windowSeconds) => {
     expect(() => preparePacketCapture({ kind: "packet_capture", interface: "any", window_seconds: windowSeconds }, settings))
       .toThrow(expect.objectContaining({ code: "packet_capture_window_invalid" }));
   });
@@ -96,7 +96,7 @@ describe("packet capture output interpretation", () => {
   const capture = preparePacketCapture({ kind: "packet_capture", interface: "Ethernet1", filter: "icmp", packet_count: 2, window_seconds: 5 }, settings);
 
   it("reports a complete capture carrying each packet line verbatim", () => {
-    expect(interpretPacketCaptureOutput(`${capturedPackets.join("\n")}\n`, capture)).toEqual({
+    expect(interpretPacketCaptureOutput(`${capturedPackets.join("\n")}\n`, capture)).toStrictEqual({
       kind: "packet_capture",
       capture: "complete",
       requested_packet_count: 2,
@@ -106,7 +106,7 @@ describe("packet capture output interpretation", () => {
   });
 
   it("drops line terminators and blank lines but nothing else", () => {
-    expect(interpretPacketCaptureOutput(`\r\n${capturedPackets.join("\r\n")}\r\n\r\n`, capture).packets).toEqual(capturedPackets);
+    expect(interpretPacketCaptureOutput(`\r\n${capturedPackets.join("\r\n")}\r\n\r\n`, capture).packets).toStrictEqual(capturedPackets);
   });
 
   // Measured on cEOS 4.34.3M: tcpdump rejects `notaproto foo bar` on stderr, which eAPI drops, and eAPI answers success with "".
@@ -118,7 +118,7 @@ describe("packet capture output interpretation", () => {
   });
 
   it("reports an unfilled capture carrying no packets when the device time limit ended it", () => {
-    expect(packetCaptureDiagnostic.interpret({ end: "device_time_limit" }, capture)).toEqual({
+    expect(packetCaptureDiagnostic.interpret({ end: "device_time_limit" }, capture)).toStrictEqual({
       kind: "packet_capture",
       capture: "unfilled",
       requested_packet_count: 2,

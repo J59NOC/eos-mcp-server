@@ -3,14 +3,10 @@ import type { ResolvedServerConfig } from "../config/schema.js";
 import type { EosCommandResult } from "../eapi/types.js";
 import type { EosDeviceReader } from "../connection/eosDeviceReader.js";
 import type { InventoryModel } from "../inventory/types.js";
-import { buildLoggingQuery, type LoggingSeverity } from "./loggingQuery.js";
-import {
-  buildDeviceSuccess,
-  readOperationLimits,
-  runTargetOperation,
-  type DeviceResult,
-  type TargetOperationResult
-} from "../operations/targetOperation.js";
+import { buildLoggingQuery } from "./loggingQuery.js";
+import type { LoggingSeverity } from "./loggingQuery.js";
+import { buildDeviceSuccess, readOperationLimits, runTargetOperation } from "../operations/targetOperation.js";
+import type { DeviceResult, TargetOperationResult } from "../operations/targetOperation.js";
 
 export interface ShowLoggingOptions {
   target: string;
@@ -48,10 +44,10 @@ export async function showLogging(
     operationName: "eos_show_logging",
     ...readOperationLimits(config),
     ...(signal !== undefined ? { signal } : {}),
-    run: async (host, signal): Promise<Array<ShowLoggingResult["results"][number]>> => [
+    run: async (host, hostSignal): Promise<ShowLoggingResult["results"][number][]> => [
       buildDeviceSuccess(host, {
         command: query.command,
-        log_text: extractLogText(await reader.runShowCommands(host, [query.command], "text", { signal }))
+        log_text: extractLogText(await reader.runShowCommands(host, [query.command], "text", { signal: hostSignal }))
       })
     ],
     failureCode: "logging_failed",

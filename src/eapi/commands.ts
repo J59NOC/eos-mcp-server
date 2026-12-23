@@ -1,6 +1,7 @@
 import { AppError } from "../core/errors.js";
 
-export const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001f\u007f]/;
+// oxlint-disable-next-line eslint/no-control-regex -- Matching control characters is the purpose of this pattern.
+export const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001F\u007F]/;
 const RISKY_CLI_META_PATTERN = /[|><;&`$]/;
 
 export function normalizeSingleLineEosInput(value: string, label: string): string {

@@ -43,33 +43,32 @@ describe("package policy", () => {
   it("builds before npm pack for reproducible packages", async () => {
     const packageJson = await readPackageJson();
 
-    expect(packageJson.scripts?.prepack).toBe("npm run build");
+    expect(packageJson.scripts?.["prepack"]).toBe("npm run build");
   });
 
   it("exposes a static policy lint command", async () => {
     const packageJson = await readPackageJson();
 
-    expect(packageJson.scripts?.lint).toBe("node scripts/static-policy.mjs");
+    expect(packageJson.scripts?.["lint"]).toBe("oxlint && npm run static-policy");
     expect(packageJson.scripts?.["static-policy"]).toBe("node scripts/static-policy.mjs");
   });
 
   it("ships release docs and examples in npm packages", async () => {
     const packageJson = await readPackageJson();
 
-    expect(packageJson.files).toEqual(expect.arrayContaining(["dist", "docs", "example-inventories", "CHANGELOG.md"]));
+    expect(packageJson.files).toStrictEqual(expect.arrayContaining(["dist", "docs", "example-inventories", "CHANGELOG.md"]));
   });
 
   it("keeps packaged example inventories generic and sanitized", async () => {
     const exampleDir = new URL("../example-inventories/", import.meta.url);
-    const entries = (await fs.readdir(exampleDir)).sort();
+    const entries = (await fs.readdir(exampleDir)).toSorted();
 
-    expect(entries).toEqual(["canonical-fabric.yaml", "multi-password.yaml", "simplified-lab.yaml"]);
+    expect(entries).toStrictEqual(["canonical-fabric.yaml", "multi-password.yaml", "simplified-lab.yaml"]);
 
     const sensitivePatterns = [/ansible_ssh_pass/i, /ansible_password/i, /10\.83\./, /10\.90\./, /arastra/i, /cvpadmin/i, /serial_number/i];
 
-    for (const entry of entries) {
-      const contents = await fs.readFile(new URL(entry, exampleDir), "utf8");
-
+    const inventories = await Promise.all(entries.map(async (entry) => fs.readFile(new URL(entry, exampleDir), "utf8")));
+    for (const contents of inventories) {
       for (const pattern of sensitivePatterns) {
         expect(contents).not.toMatch(pattern);
       }
@@ -89,7 +88,7 @@ describe("package policy", () => {
     const packageJson = await readPackageJson();
 
     expect(packageJson.name).toBe("@aristanetworks/eos-mcp-server");
-    expect(packageJson.bin).toEqual({ "eos-mcp-server": "dist/index.js" });
+    expect(packageJson.bin).toStrictEqual({ "eos-mcp-server": "dist/index.js" });
     expect(packageJson.publishConfig?.access).toBe("public");
   });
 

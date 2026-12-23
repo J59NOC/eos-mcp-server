@@ -50,7 +50,9 @@ describe("runShow", () => {
     const runner = {
       runShowCommands: mockRunShowCommands(async (_connection, commands, format) => {
         // A real reader resolves "auto" to the format it actually used; this fixture only echoes explicit formats.
-        if (format === "auto") throw new Error("fixture expects an explicit output format");
+        if (format === "auto") {
+          throw new Error("fixture expects an explicit output format");
+        }
         return commands.map((command) => ({ command, output_format: format, output: { command, format } }));
       })
     };
@@ -296,7 +298,7 @@ describe("runShow", () => {
     );
 
     const deviceResult = result.results[0]!;
-    expect(deviceResult.command_results).toEqual([
+    expect(deviceResult.command_results).toStrictEqual([
       {
         command: "show version",
         output_format: "json",
@@ -350,7 +352,7 @@ describe("runShow", () => {
     );
 
     const deviceResult = result.results[0]!;
-    expect(deviceResult.command_results).toEqual([
+    expect(deviceResult.command_results).toStrictEqual([
       {
         command: "show version",
         output_format: "text",
@@ -392,7 +394,7 @@ describe("runShow", () => {
       expect.objectContaining({ includeRawEntries: true })
     );
     const deviceResult = result.results[0]!;
-    expect(deviceResult.command_results?.[0]?.raw_entry).toEqual(rawEntry);
+    expect(deviceResult.command_results?.[0]?.raw_entry).toStrictEqual(rawEntry);
   });
 
   it("normalizes multiple command results in order", async () => {
@@ -416,7 +418,7 @@ describe("runShow", () => {
     );
 
     const deviceResult = result.results[0]!;
-    expect(deviceResult.command_results).toEqual([
+    expect(deviceResult.command_results).toStrictEqual([
       { command: "show version", output_format: "json", output: { version: "4.32.1F" } },
       { command: "show hostname", output_format: "json", output: { hostname: "leaf1" } }
     ]);
@@ -489,7 +491,9 @@ describe("runShow", () => {
         )
       };
       const run = runShow(model, config, { target: "leaf1", commands, outputFormat: options.outputFormat ?? "text" }, reader);
-      const [result, error] = await run.then((value) => [value, undefined] as const, (caught: unknown) => [undefined, caught] as const);
+      const [outcome] = await Promise.allSettled([run]);
+      const result = outcome.status === "fulfilled" ? outcome.value : undefined;
+      const error: unknown = outcome.status === "rejected" ? outcome.reason : undefined;
       return { reader, result, error, readerOptions: reader.runShowCommands.mock.calls[0]?.[3] };
     }
 
@@ -538,7 +542,7 @@ describe("runShow", () => {
 
     it("dispatches an abbreviated sqlite keyword as the full keyword with enable", async () => {
       const { reader, readerOptions } = await runWith(["show event-monitor sq select 1"]);
-      expect(reader.runShowCommands.mock.calls[0]?.[1]).toEqual(["show event-monitor sqlite select 1"]);
+      expect(reader.runShowCommands.mock.calls[0]?.[1]).toStrictEqual(["show event-monitor sqlite select 1"]);
       expect(readerOptions).toMatchObject({ enable: true });
     });
 
