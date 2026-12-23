@@ -10,6 +10,7 @@
 - Fixes eAPI requests that never settled when the connection dropped after part of a response had arrived. Each one kept its per-device eAPI slot, so `deviceConcurrency` such drops blocked every later request to that device until restart. They now fail with `eapi_transport_error`.
 - Canonical inventories may now list a host without vars before the group that defines its vars. Previously this failed with `inventory_host_duplicate_definition`, while the reverse order was accepted.
 - The eAPI endpoint of every EOS-eligible host is now checked at startup and by `validate-inventory`, and fails with `connection_endpoint_invalid` when `ansible_host` is not a plain host name or IP address, or the port is above 65535. Previously such values validated and then failed on every request, and `user@host` sent the request and its credentials to `host`. An IPv6 literal in `ansible_host` now works without brackets.
+- `readTimeoutMs` and `overallOperationTimeoutMs` above 2147483647 are now rejected when the config is loaded. Previously Node shortened them to 1 ms, so every read timed out at once.
 
 ## 0.14.0-beta
 

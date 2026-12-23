@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // Node timers must not overflow into an effectively immediate timeout.
-const MAX_TIMER_MS = 2_147_483_647;
+export const MAX_TIMER_MS = 2_147_483_647;
 // EOS accepts tcpdump packet-count values from 1 to 10000.
 const EOS_MAX_CAPTURE_PACKET_COUNT = 10_000;
 const positiveInteger = z.number().int().positive().max(MAX_TIMER_MS);

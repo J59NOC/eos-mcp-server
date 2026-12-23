@@ -58,6 +58,14 @@ describe("loadServerConfig", () => {
     } satisfies Partial<AppError>);
   });
 
+  it.each(["readTimeoutMs", "overallOperationTimeoutMs"])("rejects %s beyond the longest Node timer", async (setting) => {
+    const accepted = await writeTempConfig([`${setting}: 2147483647`]);
+    const rejected = await writeTempConfig([`${setting}: 2147483648`]);
+
+    await expect(loadServerConfig({ command: "serve", configPath: accepted })).resolves.toMatchObject({ [setting]: 2_147_483_647 });
+    await expect(loadServerConfig({ command: "serve", configPath: rejected })).rejects.toMatchObject({ code: "config_schema_invalid" });
+  });
+
   it("defaults privileged show commands to the built-in list", async () => {
     const configPath = await writeTempConfig(["readTimeoutMs: 5000"]);
 
