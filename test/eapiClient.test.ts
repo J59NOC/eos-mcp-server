@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import fs from "node:fs/promises";
-import type { IncomingMessage } from "node:http";
+import http, { type IncomingMessage } from "node:http";
 import https from "node:https";
 import os from "node:os";
 import path from "node:path";
@@ -489,6 +489,34 @@ describe("EapiClient", () => {
       requestSpy.mockRestore();
     }
   });
+
+  it.each([
+    { ending: "drops the connection", drop: true, code: "eapi_transport_error" },
+    { ending: "stalls", drop: false, code: "eapi_request_timeout" }
+  ])("rejects when the device $ending after sending part of a response", async ({ drop, code }) => {
+    // A real server, because only a real socket shows which stream reports the failure.
+    const server = http.createServer((request, response) => {
+      request.resume();
+      response.writeHead(200, { "Content-Length": "1000" });
+      response.write("{", () => {
+        if (drop) setTimeout(() => response.socket?.destroy(), 20);
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (address === null || typeof address === "string") throw new Error("expected a TCP address");
+    const requestSpy = vi.spyOn(https, "request").mockImplementation(((_url: URL, options: http.RequestOptions, callback: (response: IncomingMessage) => void) =>
+      http.request(`http://127.0.0.1:${address.port}/command-api`, options, callback)) as typeof https.request);
+
+    try {
+      await expect(new EapiClient().runShowCommands(buildConnection({ timeoutMs: 500 }), ["show version"], "json"))
+        .rejects.toMatchObject({ code });
+    } finally {
+      requestSpy.mockRestore();
+      server.closeAllConnections();
+      server.close();
+    }
+  }, 3_000);
 
   it("rejects a Node HTTPS response before buffering beyond the response size limit", async () => {
     const requestSpy = vi.spyOn(https, "request").mockImplementation((_url, _options, callback) => {
