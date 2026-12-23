@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { AppError } from "../core/errors.js";
 import type { ResolvedServerConfig } from "../config/schema.js";
 import type { InventoryHostModel } from "../inventory/types.js";
@@ -60,7 +61,7 @@ export function resolveEapiConnection(
   return {
     inventoryHostname: host.inventoryHostname,
     endpointHost,
-    baseUrl: `https://${endpointHost}:${port}/command-api`,
+    baseUrl: buildBaseUrl(host.inventoryHostname, endpointHost, port),
     username,
     password,
     validateCerts,
@@ -69,6 +70,15 @@ export function resolveEapiConnection(
     eapiVersion: config.eapiVersion,
     maxResponseSizeBytes: config.maxResponseSizeBytes
   };
+}
+
+function buildBaseUrl(hostName: string, endpointHost: string, port: number): string {
+  const baseUrl = `https://${isIP(endpointHost) === 6 ? `[${endpointHost}]` : endpointHost}:${port}/command-api`;
+  // An address holding one of these characters can still parse, but as another host, port or path.
+  if (/[/\\?#@\s]/.test(endpointHost) || !URL.canParse(baseUrl)) {
+    throw new AppError("connection_endpoint_invalid", `Host ${hostName} has an invalid eAPI endpoint: address ${endpointHost}, port ${port}`);
+  }
+  return baseUrl;
 }
 
 function resolvePasswordFromEnv(prefixes: string[], envName: string, hostName: string): string {
