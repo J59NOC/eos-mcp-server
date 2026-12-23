@@ -6,9 +6,10 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { resolveEapiConnection } from "../src/connection/resolveConnection.js";
+import { collectStartupConnectionValidationErrors } from "../src/connection/validateStartupConnections.js";
 import { EapiClient, EVENT_MONITOR_NOT_RUNNING_HINT } from "../src/eapi/client.js";
 import { FetchEapiTransport, type FetchLike } from "../src/eapi/transport.js";
-import { buildConfig, buildConnection, buildHost, setTestPasswordEnv, echoRpcTransport } from "./helpers.js";
+import { buildConfig, buildConnection, buildHost, buildInventoryModel, setTestPasswordEnv, echoRpcTransport } from "./helpers.js";
 
 describe("resolveEapiConnection", () => {
   it("uses server default username and password env when host does not override them", () => {
@@ -34,6 +35,47 @@ describe("resolveEapiConnection", () => {
     expect(connection.username).toBe("admin");
     expect(connection.password).toBe("topsecret");
     expect(connection.validateCerts).toBe(true);
+  });
+
+  it.each([
+    { endpoint: "2001:db8::1", baseUrl: "https://[2001:db8::1]:443/command-api" },
+    { endpoint: "[2001:db8::1]", baseUrl: "https://[2001:db8::1]:443/command-api" },
+    { endpoint: "10.0.0.11", baseUrl: "https://10.0.0.11:443/command-api" },
+    { endpoint: "leaf1.example.com", baseUrl: "https://leaf1.example.com:443/command-api" }
+  ])("builds a valid eAPI URL for endpoint $endpoint", ({ endpoint, baseUrl }) => {
+    const connection = resolveEapiConnection(
+      buildConfig(),
+      buildHost({ resolvedEndpoint: endpoint, effectiveVars: { ansible_user: "admin", ansible_password: "secret" } })
+    );
+
+    expect(connection.baseUrl).toBe(baseUrl);
+    expect(URL.canParse(connection.baseUrl)).toBe(true);
+  });
+
+  it.each([
+    { reason: "a port in the address", endpoint: "10.0.0.11:8443" },
+    { reason: "a scoped IPv6 address", endpoint: "fe80::1%eth0" },
+    { reason: "a space", endpoint: "bad host" },
+    { reason: "user information, which would send the credentials to another host", endpoint: "leaf1@other.example.com" },
+    { reason: "a password and another host", endpoint: ":x@other.example.com" },
+    { reason: "a path", endpoint: "leaf1/x" },
+    { reason: "the eAPI path and a query", endpoint: "leaf1/command-api?x" },
+    { reason: "a backslash", endpoint: "leaf1\\x" },
+    { reason: "a query", endpoint: "leaf1?x" },
+    { reason: "a fragment", endpoint: "leaf1#x" },
+    { reason: "a scheme", endpoint: "https://leaf1" },
+    { reason: "an inventory port above 65535", endpoint: "leaf1", port: 65_536 },
+    { reason: "a default port above 65535", endpoint: "leaf1", defaultPort: 65_536 }
+  ])("reports an eligible host at startup when its endpoint has $reason", ({ endpoint, port, defaultPort }) => {
+    const model = buildInventoryModel({
+      resolvedEndpoint: endpoint,
+      effectiveVars: { ansible_user: "admin", ansible_password: "secret", ...(port === undefined ? {} : { ansible_httpapi_port: port }) }
+    });
+    const config = buildConfig({ defaultConnection: defaultPort === undefined ? {} : { ansibleHttpapiPort: defaultPort } });
+
+    expect(collectStartupConnectionValidationErrors(config, model)).toEqual([
+      { code: "connection_endpoint_invalid", message: expect.stringContaining(`address ${endpoint}, port `), path: "leaf1" }
+    ]);
   });
 
   it("allows host-specific username override", () => {
