@@ -14,6 +14,7 @@ import { EapiSlots, eapiSlotLimits } from "../operations/eapiSlots.js";
 import { buildPacketCaptureToolResult, packetCaptureInputSchema } from "./tools/packetCapture.js";
 import { buildPingToolResult, pingInputSchema } from "./tools/ping.js";
 import { buildTracerouteToolResult, tracerouteInputSchema } from "./tools/traceroute.js";
+import { readHttpAuthToken, startHttpServer } from "./httpServer.js";
 import type { InventoryModel } from "../inventory/types.js";
 import type { ServerRuntimeContext } from "../serverInfo/types.js";
 import { buildGetFactsToolResult, getFactsInputSchema } from "./tools/getFacts.js";
@@ -111,7 +112,13 @@ function registerTools(server: McpServer, deps: McpRuntimeDependencies): void {
     buildGetRunningConfigToolResult(deps.inventoryModel, deps.config, args, deps.deviceReader, extra.signal));
 }
 
-export async function startMcpServer(config: ResolvedServerConfig, inventoryModel: InventoryModel): Promise<void> {
+/** One per process: every MCP connection shares its eAPI slots, so per-device limits hold across clients (ADR 0009). */
+export interface McpRuntime {
+  createServer: () => McpServer;
+  close: () => void;
+}
+
+export function createMcpRuntime(config: ResolvedServerConfig, inventoryModel: InventoryModel): McpRuntime {
   const runtimeContext: ServerRuntimeContext = {
     instanceId: randomUUID(),
     startedAt: new Date().toISOString(),
@@ -124,12 +131,39 @@ export async function startMcpServer(config: ResolvedServerConfig, inventoryMode
   const deviceReader = new EapiDeviceReader(config, client, slots);
   const diagnostics = new DiagnosticExecutor(inventoryModel, config, new EapiDiagnosticRunner(config, client), slots);
 
-  const server = new McpServer({
-    name: APP_NAME,
-    version: APP_VERSION
-  });
+  return {
+    createServer: () => {
+      const server = new McpServer({ name: APP_NAME, version: APP_VERSION });
+      registerTools(server, { runtimeContext, inventoryModel, config, deviceReader, diagnostics });
+      return server;
+    },
+    close: () => {
+      diagnostics.close();
+      slots.close();
+    }
+  };
+}
 
-  registerTools(server, { runtimeContext, inventoryModel, config, deviceReader, diagnostics });
+export async function startMcpServer(config: ResolvedServerConfig, inventoryModel: InventoryModel): Promise<void> {
+  if (config.http === undefined) {
+    await startStdioServer(createMcpRuntime(config, inventoryModel));
+    return;
+  }
+
+  const authToken = readHttpAuthToken();
+  const http = await startHttpServer(createMcpRuntime(config, inventoryModel), { ...config.http, authToken });
+  console.error(`${APP_NAME} listening on ${http.url}`);
+  const stop = (): void => {
+    process.off("SIGINT", stop);
+    process.off("SIGTERM", stop);
+    void http.close();
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+}
+
+async function startStdioServer(runtime: McpRuntime): Promise<void> {
+  const server = runtime.createServer();
 
   const closeServer = async (): Promise<void> => {
     try {
@@ -147,8 +181,7 @@ export async function startMcpServer(config: ResolvedServerConfig, inventoryMode
     process.off("SIGINT", stop);
     process.off("SIGTERM", stop);
     process.stdin.off("end", stop);
-    diagnostics.close();
-    slots.close();
+    runtime.close();
   };
   // oxlint-disable-next-line unicorn/prefer-add-event-listener -- The SDK server is not an EventTarget; onclose is its only hook.
   server.server.onclose = cleanup;

@@ -20,6 +20,19 @@ describe("loadServerConfig", () => {
     expect(config.maxLoggingMessagesPerRequest).toBe(1000);
   });
 
+  it("serves over stdio unless http is configured, then on loopback by default", async () => {
+    const configPath = await writeTempConfig(["http:", "  port: 8003"]);
+
+    expect((await loadServerConfig({ command: "serve" })).http).toBeUndefined();
+    expect((await loadServerConfig({ command: "serve", configPath })).http).toStrictEqual({ host: "127.0.0.1", port: 8003 });
+  });
+
+  it.each(["{}", "{ port: 0 }", "{ port: 65536 }", "{ port: 8003, token: secret }"])("rejects http settings %s", async (http) => {
+    const configPath = await writeTempConfig([`http: ${http}`]);
+
+    await expect(loadServerConfig({ command: "serve", configPath })).rejects.toMatchObject({ code: "config_schema_invalid" });
+  });
+
   it("requests the latest eAPI output version by default", async () => {
     const config = await loadServerConfig({ command: "serve" });
 

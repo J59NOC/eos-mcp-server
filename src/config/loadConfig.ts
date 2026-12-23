@@ -27,6 +27,7 @@ export async function loadServerConfig(options: CliOptions): Promise<ResolvedSer
   const merged = {
     configPath: resolvedConfigPath,
     diagnostics: fileConfig.diagnostics,
+    http: fileConfig.http,
     inventoryPath: resolveMaybePath(fileConfig.inventory, resolvedConfigPath),
     actor: fileConfig.actor,
     logFile: resolveMaybePath(fileConfig.logFile, resolvedConfigPath),

@@ -17,7 +17,7 @@ This repository is a single TypeScript/Node package.
 
 Execution starts at `src/index.ts`. It parses CLI args, loads config, then dispatches one of six commands:
 
-- `serve`: load inventory, validate startup credentials, start MCP stdio server.
+- `serve`: load inventory, validate startup credentials, start the MCP server over stdio or HTTP.
 - `validate-inventory`: validate inventory and print the result.
 - `print-server-info`: print sanitized server metadata.
 - `probe`: run the same probe logic as the MCP probe tool.
@@ -96,7 +96,7 @@ Capacity lives in memory per server process, so several servers can run against 
 
 ## MCP Layer
 
-The MCP server is assembled in `src/mcp/createServer.ts`. It creates the official SDK `McpServer`, registers ten non-configuring tools, and connects over stdio. Ping, traceroute and packet capture forward the MCP cancellation signal into diagnostic execution.
+The MCP server is assembled in `src/mcp/createServer.ts`. It creates the official SDK `McpServer`, registers ten non-configuring tools, and connects over stdio. With `http` configured, `src/mcp/httpServer.ts` instead creates one such server per HTTP request, all sharing one `McpRuntime`. Ping, traceroute and packet capture forward the MCP cancellation signal into diagnostic execution.
 
 Tool adapters live under `src/mcp/tools/`:
 
@@ -136,6 +136,7 @@ Tests mirror the source layout:
 - Diagnostics: `ping.test.ts`, `diagnosticConfig.test.ts`, `diagnostics.test.ts`, `diagnosticEapi.test.ts`, `diagnosticReservations.test.ts` (timed release, cancellation, late responses and visibility), `packetCapture.test.ts` (capture validation, command, finding), `packetCaptureExecution.test.ts` (capture permission, fan-out, budget, uncertain hold, tool schema), `traceroute.test.ts` (validation, command, output parsing, lifecycle, eAPI plan)
 - Response correlation: `eapiCorrelation.test.ts`
 - Server info and errors: `buildServerInfo.test.ts`, `errors.test.ts`, `errorTaxonomy.test.ts`
+- Streamable HTTP: `httpServer.test.ts`, `mcpHttpSmoke.test.ts`
 - MCP adapters and stdio: `readToolsMcp.test.ts`, `probeDevicesTool.test.ts`, `listInventoryTool.test.ts`, `mcpStdioSmoke.test.ts`
 - Package/static policy: `packagePolicy.test.ts`, `packageSmoke.test.ts`
 - Optional cEOS integration (requires a configured lab): `integration.test.ts`, `pingIntegration.test.ts`, `pingMcpIntegration.test.ts`, `packetCaptureIntegration.test.ts`, `tracerouteIntegration.test.ts`

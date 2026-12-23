@@ -8,10 +8,19 @@ const privilegedShowCommandsSchema = z
   .array(z.enum(PRIVILEGED_SHOW_COMMANDS))
   .refine((commands) => new Set(commands).size === commands.length, { error: "Duplicate privileged show commands are not allowed" });
 
+/** Serve MCP over Streamable HTTP instead of stdio (ADR 0014). The bearer token comes from the environment, never from here. */
+const httpConfigSchema = z
+  .object({
+    host: z.string().min(1).default("127.0.0.1"),
+    port: z.number().int().min(1).max(65_535)
+  })
+  .strict();
+
 export const serverConfigFileSchema = z
   .object({
     version: z.literal(1).optional(),
     diagnostics: diagnosticsConfigSchema.optional(),
+    http: httpConfigSchema.optional(),
     inventory: z.string().min(1).optional(),
     actor: z.string().min(1).optional(),
     logFile: z.string().min(1).optional(),
@@ -42,6 +51,7 @@ export const resolvedServerConfigSchema = z
   .object({
     configPath: z.string().min(1).optional(),
     diagnostics: diagnosticsConfigSchema.prefault({}),
+    http: httpConfigSchema.optional(),
     inventoryPath: z.string().min(1).optional(),
     actor: z.string().min(1).optional(),
     logFile: z.string().min(1).optional(),
