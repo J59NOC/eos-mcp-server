@@ -41,7 +41,7 @@ export const serverConfigFileSchema = z
 export const resolvedServerConfigSchema = z
   .object({
     configPath: z.string().min(1).optional(),
-    diagnostics: diagnosticsConfigSchema.default({}),
+    diagnostics: diagnosticsConfigSchema.prefault({}),
     inventoryPath: z.string().min(1).optional(),
     actor: z.string().min(1).optional(),
     logFile: z.string().min(1).optional(),
@@ -72,7 +72,7 @@ export const resolvedServerConfigSchema = z
   .superRefine((config, context) => {
     if (config.diagnostics.deviceConcurrency > config.deviceConcurrency) {
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["diagnostics", "deviceConcurrency"],
         message: "Must not exceed the top-level deviceConcurrency, which covers reads and diagnostics together"
       });

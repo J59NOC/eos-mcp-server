@@ -4,7 +4,7 @@ This guide gets you from the npm package to a working MCP server inside Claude C
 
 ## Prerequisites
 
-- Node.js 24+
+- Node.js 26+
 - Claude Code installed (`npm install -g @anthropic-ai/claude-code`)
 - One or more Arista EOS devices reachable via eAPI (HTTPS)
 

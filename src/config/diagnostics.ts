@@ -32,7 +32,7 @@ export const diagnosticsConfigSchema = z.object({
   tracerouteOverallOperationTimeoutMs: positiveInteger.default(120_000)
 }).strict().superRefine((config, context) => {
   const invalid = (path: string, message: string): void => {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
+    context.addIssue({ code: "custom", path: [path], message });
   };
   if (config.defaultPingCount > config.maxPingCount) {
     invalid("defaultPingCount", "Must not exceed maxPingCount");

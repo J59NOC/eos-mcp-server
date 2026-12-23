@@ -6,11 +6,9 @@ import type { InventoryModel } from "../../inventory/types.js";
 import { runShow } from "../../show/runShow.js";
 import { buildJsonToolResult } from "../toolResult.js";
 
-// NOTE: this schema intentionally ends at `.strict()` and validates the
-// `command` XOR `commands` requirement in the handler below. Wrapping the
-// ZodObject with `.superRefine()` (or `.refine()`) turns it into a ZodEffects
-// instance, which hides `.shape` from the MCP SDK's `normalizeObjectSchema`
-// and causes the tool to be advertised with an empty input schema.
+// NOTE: the `command` XOR `commands` requirement is validated in the handler
+// below, not with `.refine()`, so that it fails with a machine-readable
+// AppError code. The advertised JSON schema cannot express a refinement anyway.
 export const runShowInputSchema = z
   .object({
     target: z.string().min(1),

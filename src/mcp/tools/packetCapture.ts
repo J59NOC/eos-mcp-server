@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { DiagnosticExecutor } from "../../diagnostics/executor.js";
 import { buildJsonToolResult } from "../toolResult.js";
+import { strictInputObject } from "./strictInput.js";
 
-export const packetCaptureInputSchema = z.object({
+export const packetCaptureInputSchema = strictInputObject({
   target: z.string().min(1).describe("Inventory host or group to capture on; every resolved host needs packet capture permission"),
   interface: z.string().min(1)
     .describe("Full EOS interface name (Ethernet, Management, Loopback, Port-Channel, Vlan, Tunnel, or Vxlan, e.g. Ethernet1, Ethernet1/1, Port-Channel10.100, Management0), or any. No abbreviations"),
@@ -13,7 +14,7 @@ export const packetCaptureInputSchema = z.object({
     .describe("Packets to capture before returning, bounded by diagnostics.maxCapturePacketCount; defaults to diagnostics.defaultCapturePacketCount"),
   window_seconds: z.number().int().positive().optional()
     .describe("Longest time to wait for packet_count packets, bounded by diagnostics.maxCaptureWindowSeconds; defaults to diagnostics.defaultCaptureWindowSeconds")
-}).strict("Unrecognized field. eos_packet_capture accepts target, interface, vrf, filter, packet_count, and window_seconds");
+}, "Unrecognized field. eos_packet_capture accepts target, interface, vrf, filter, packet_count, and window_seconds");
 
 export async function buildPacketCaptureToolResult(
   args: z.infer<typeof packetCaptureInputSchema>,
