@@ -6,36 +6,44 @@ on:
       - "v*"
 
 permissions:
-  contents: write
-  # Required for npm trusted publishing (OIDC) and provenance
-  id-token: write
+  contents: read
 
 jobs:
+  validate:
+    uses: ./.github/workflows/ci.yml
+
   release:
+    needs: validate
+    # A fork must not publish the upstream package.
+    if: github.repository == 'aristanetworks/eos-mcp-server'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Required to create the GitHub release
+      contents: write
+      # Required for npm trusted publishing (OIDC) and provenance
+      id-token: write
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 26
-          cache: npm
           registry-url: https://registry.npmjs.org
+
+      - name: Check that the tag matches the package version
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [[ "$version" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Test
-        run: npm test
 
       - name: Package
         run: npm pack
@@ -55,7 +63,7 @@ jobs:
           fi
 
       - name: Create GitHub release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: aristanetworks-eos-mcp-server-*.tgz
           generate_release_notes: true
