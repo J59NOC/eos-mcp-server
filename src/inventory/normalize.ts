@@ -59,7 +59,7 @@ function normalizeSimplifiedInventory(value: unknown, context: ValidationContext
   if (value.version !== undefined && value.version !== 1) {
     context.errors.push({
       code: "inventory_version_invalid",
-      message: `Unsupported simplified inventory version: ${String(value.version)}`,
+      message: `Unsupported simplified inventory version: ${typeof value.version === "number" ? value.version : JSON.stringify(value.version)}`,
       path: "version"
     });
   }

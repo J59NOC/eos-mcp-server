@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The unsupported inventory version error now shows mappings and lists as JSON instead of `[object Object]`, and quotes strings.
+
 ## 0.14.0-beta
 
 - New tool `eos_traceroute`: traces the path from inventory hosts to 1 to 4 destinations (IP literals or DNS names, same parsing, duplicate and `address_family` rules as ping) by running EOS `traceroute [vrf V] ip|ipv6 <destination> [source <address>]`. It needs only Diagnostic Permission, and is read-only/open-world annotated. A completed trace yields a Path Finding: `path` is `reached` when any probe on the last hop was answered by the `resolved_address` (whatever its `!X`-style marker) and `unreached` otherwise, with `hops[].responses[]` of `{ address, name?, rtt_ms, marker? }` or `null` for `*`. No route, unresolvable names and `%` errors are execution failures (`diagnostic_destination_no_route`, `diagnostic_destination_unresolved`, `diagnostic_command_failed`). New settings `diagnostics.tracerouteTimeoutMs` (45000, always sent as `runCmds.requestTimeout`), `maxTracerouteDestinationsPerRequest` (4), `maxTracesPerRequest` (16) and `tracerouteOverallOperationTimeoutMs` (120000), reported under `limits.diagnostics`; new error codes `traceroute_device_time_limit_reached` and `diagnostic_trace_limit_exceeded`. Ping and traceroute now share the destination-lookup failure interpretation. See [ADR 0013](docs/adr/0013-bounded-traceroute.md). Traceroute runs without `enable`, so an EOS role that may trace but not enable can use it.

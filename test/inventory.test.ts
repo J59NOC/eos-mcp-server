@@ -110,6 +110,22 @@ describe("inventory validation", () => {
     );
   });
 
+  it.each([
+    { version: "{major: 2}", shown: '{"major":2}' },
+    { version: "[2]", shown: "[2]" },
+    { version: "'1'", shown: '"1"' },
+    { version: ".nan", shown: "NaN" }
+  ])("shows the unsupported inventory version $version", async ({ version, shown }) => {
+    const filePath = await writeTempInventory([`version: ${version}`, "hosts:", "  leaf1:", "    ansible_network_os: eos"]);
+
+    const result = await validateInventory(filePath);
+    expect(result.errors).toContainEqual({
+      code: "inventory_version_invalid",
+      message: `Unsupported simplified inventory version: ${shown}`,
+      path: "version"
+    });
+  });
+
   it("rejects unknown structural keys in simplified groups", async () => {
     const filePath = await writeTempInventory([
       "hosts:",
