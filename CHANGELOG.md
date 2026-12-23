@@ -8,6 +8,7 @@
 - Internal: `npm run lint` now runs Oxlint with every rule on unless `.oxlintrc.json` gives a reason, and the TypeScript config enables the remaining strictness flags.
 - `eos_get_facts` now fails with `facts_payload_invalid` when `show version` returns an array, instead of reporting success without facts. The unsupported inventory version error shows the value as JSON.
 - Fixes eAPI requests that never settled when the connection dropped after part of a response had arrived. Each one kept its per-device eAPI slot, so `deviceConcurrency` such drops blocked every later request to that device until restart. They now fail with `eapi_transport_error`.
+- Canonical inventories may now list a host without vars before the group that defines its vars. Previously this failed with `inventory_host_duplicate_definition`, while the reverse order was accepted.
 
 ## 0.14.0-beta
 

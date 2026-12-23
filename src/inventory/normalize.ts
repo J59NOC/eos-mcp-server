@@ -251,9 +251,11 @@ function walkCanonicalGroup(
         continue;
       }
 
-      if (!hosts.has(hostName)) {
-        hosts.set(hostName, isObject(hostNode) ? { ...hostNode } : {});
-      } else if (isObject(hostNode) && Object.keys(hostNode).length > 0) {
+      const hostVars = isObject(hostNode) ? hostNode : {};
+      // A mention without vars only adds membership, so it may come before or after the definition.
+      if (Object.keys(hosts.get(hostName) ?? {}).length === 0) {
+        hosts.set(hostName, { ...hostVars });
+      } else if (Object.keys(hostVars).length > 0) {
         context.errors.push({
           code: "inventory_host_duplicate_definition",
           message: `Canonical host ${hostName} is defined with vars in multiple locations`,
