@@ -291,6 +291,25 @@ describe("inventory validation", () => {
     expect(result.ok).toBe(false);
     expect(result.errors.some((error) => error.code === "inventory_platform_conflict")).toBe(true);
   });
+
+  it.each([
+    ["a value", "ansible_user: *user"],
+    ["a merged mapping", "<<: *credentials"]
+  ])("accepts an inventory where every host refers to %s by alias", async (_label, line) => {
+    const hostCount = 500;
+    const model = await loadInventoryModel(await writeTempInventory([
+      "vars: &credentials", "  ansible_user: &user admin",
+      "hosts:", ...Array.from({ length: hostCount }, (_, index) => `  leaf${index}: {ansible_network_os: eos, ${line}}`)
+    ]));
+    expect(model.hosts).toHaveLength(hostCount);
+    expect(model.hosts.every((host) => host.effectiveVars.ansible_user === "admin")).toBe(true);
+  });
+
+  it("still rejects aliases that expand exponentially", async () => {
+    const levels = Array.from({ length: 8 }, (_, level) => `  a${level + 1}: &a${level + 1} [${Array(10).fill(`*a${level}`).join(", ")}]`);
+    const result = await validateInventory(await writeTempInventory(["vars:", "  a0: &a0 [x]", ...levels, "hosts: {}"]));
+    expect(result.errors).toEqual([expect.objectContaining({ message: expect.stringContaining("Excessive alias count") })]);
+  });
 });
 
 describe("packet capture permission", () => {
