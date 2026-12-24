@@ -554,7 +554,7 @@ server does not read is accepted.
 
 - HTTPS only
 - certificate validation is **on by default**
-- optional custom CA bundle via config file `caFile`
+- optional custom CA bundle (PEM) via config file `caFile`; startup fails with `connection_ca_file_invalid` when it cannot be used
 - per-target or inherited inventory override via `mcp_validate_certs: false` (or `ansible_httpapi_validate_certs: false`)
 
 There is currently **no CLI `--insecure` flag**.

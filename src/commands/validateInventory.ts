@@ -31,7 +31,7 @@ export async function buildValidateInventoryResult(
     };
   }
 
-  const startupErrors = collectStartupConnectionValidationErrors(config, model);
+  const startupErrors = await collectStartupConnectionValidationErrors(config, model);
 
   return {
     ...inventoryResult,

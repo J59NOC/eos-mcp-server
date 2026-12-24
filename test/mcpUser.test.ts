@@ -133,7 +133,7 @@ describe("mcp_user in canonical Ansible inventory", () => {
     const model = await loadInventoryModel(inventoryPath);
     const config = buildConfig({ inventoryPath, defaultConnection: passwordDefaults });
 
-    expect(() => validateStartupConnections(config, model)).not.toThrow();
+    await expect(validateStartupConnections(config, model)).resolves.toBeUndefined();
     await expect(buildValidateInventoryResult(config, { inventoryOnly: false })).resolves.toMatchObject({ ok: true, errors: [] });
   });
 
@@ -142,7 +142,7 @@ describe("mcp_user in canonical Ansible inventory", () => {
     const config = buildConfig({ inventoryPath, defaultConnection: passwordDefaults });
     const model = await loadInventoryModel(inventoryPath);
 
-    expect(() => validateStartupConnections(config, model)).toThrow(/username/);
+    await expect(validateStartupConnections(config, model)).rejects.toThrow(/username/);
     const result = await buildValidateInventoryResult(config, { inventoryOnly: false });
     expect(result.ok).toBe(false);
     expect(result.errors).toContainEqual(expect.objectContaining({ code: "connection_username_missing" }));

@@ -68,14 +68,14 @@ describe("resolveEapiConnection", () => {
     { reason: "a scheme", endpoint: "https://leaf1" },
     { reason: "an inventory port above 65535", endpoint: "leaf1", port: 65_536 },
     { reason: "a default port above 65535", endpoint: "leaf1", defaultPort: 65_536 }
-  ])("reports an eligible host at startup when its endpoint has $reason", ({ endpoint, port, defaultPort }) => {
+  ])("reports an eligible host at startup when its endpoint has $reason", async ({ endpoint, port, defaultPort }) => {
     const model = buildInventoryModel({
       resolvedEndpoint: endpoint,
       effectiveVars: { ansible_user: "admin", ansible_password: "secret", ...(port === undefined ? {} : { ansible_httpapi_port: port }) }
     });
     const config = buildConfig({ defaultConnection: defaultPort === undefined ? {} : { ansibleHttpapiPort: defaultPort } });
 
-    expect(collectStartupConnectionValidationErrors(config, model)).toStrictEqual([
+    await expect(collectStartupConnectionValidationErrors(config, model)).resolves.toStrictEqual([
       { code: "connection_endpoint_invalid", message: expect.stringContaining(`address ${endpoint}, port `), path: "leaf1" }
     ]);
   });

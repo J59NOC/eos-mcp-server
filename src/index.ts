@@ -63,7 +63,7 @@ async function main(): Promise<void> {
         throw new AppError("cli_missing_inventory", "serve requires an inventory path via --inventory or config file");
       }
       const inventoryModel = await loadInventoryModel(config.inventoryPath);
-      validateStartupConnections(config, inventoryModel);
+      await validateStartupConnections(config, inventoryModel);
       await startMcpServer(config, inventoryModel);
       break;
     }
