@@ -23,6 +23,7 @@
 - An inventory may refer to the same YAML anchor 100 times or more. The parser's default limit rejected it with "Excessive alias count indicates a resource exhaustion attack", for example when every host had `ansible_user: *user`. The limit is now 1,000,000, which still stops nested aliases that expand exponentially.
 - A `caFile` that cannot be used is now reported at startup and by `validate-inventory`, with `connection_ca_file_invalid`. A wrong path was accepted, and every device request then failed with `eapi_transport_error`. A file without a readable PEM certificate is rejected too when a host validates certificates.
 - An unknown key in `defaultConnection` now fails config loading with `config_schema_invalid`, as unknown keys elsewhere in the config already did. A misspelt key, such as `mcpValidateCert`, was ignored without a message. **A config that has such a key today must be corrected before the server starts.**
+- A failed command that contains the word `json`, such as `show ip route vrf JSON`, is no longer reported as `json_output_unavailable`. EOS repeats the command in its error message, and the word was found there. In `auto` mode this also sent the failing command a second time as text.
 
 ## 0.14.0-beta
 
