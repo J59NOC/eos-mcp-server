@@ -1,5 +1,7 @@
 import fs from "node:fs/promises";
-import { parseDocument } from "yaml";
+import { parseDocument, visit } from "yaml";
+import type { Document, Scalar } from "yaml";
+import { UnresolvedYamlTag } from "../utils/value.js";
 import type { InventoryValidationError } from "./types.js";
 
 export interface ParsedInventoryDocumentResult {
@@ -21,6 +23,15 @@ export async function parseInventoryDocument(inventoryPath: string): Promise<Par
       };
     }
 
+    // The parser only warns about a tag it does not know and keeps the raw text, which is not the value.
+    visit(doc, {
+      Scalar(key, node) {
+        if (key !== "key" && node.tag !== undefined && !isTagResolved(doc, node)) {
+          node.value = new UnresolvedYamlTag(node.tag);
+        }
+      }
+    });
+
     return {
       rootValue: doc.toJS(),
       errors: []
@@ -35,4 +46,9 @@ export async function parseInventoryDocument(inventoryPath: string): Promise<Par
       ]
     };
   }
+}
+
+function isTagResolved(doc: Document.Parsed, node: Scalar): boolean {
+  // `!` asks for a plain string. `!unsafe` turns off Ansible templating, which this server never does.
+  return node.tag === "!" || node.tag === "!unsafe" || doc.schema.tags.some(({ tag }) => tag === node.tag);
 }

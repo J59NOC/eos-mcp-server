@@ -29,6 +29,15 @@ export function readPositiveInteger(value: unknown): number | undefined {
   return undefined;
 }
 
+/** Stands in for a scalar with a YAML tag that cannot be resolved, such as Ansible's `!vault`. */
+export class UnresolvedYamlTag {
+  readonly tag: string;
+
+  constructor(tag: string) {
+    this.tag = tag;
+  }
+}
+
 export function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  return typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof UnresolvedYamlTag);
 }

@@ -17,8 +17,13 @@ export function collectStartupConnectionValidationErrors(
     try {
       resolveEapiConnection(config, host);
     } catch (error) {
+      const code = getErrorCode(error) ?? "startup_connection_invalid";
+      // The server never connects to a host that denies reads, so such a value there is not used.
+      if (code === "connection_var_tag_unsupported" && !host.readAllowed) {
+        continue;
+      }
       errors.push({
-        code: getErrorCode(error) ?? "startup_connection_invalid",
+        code,
         message: `${host.inventoryHostname}: ${toErrorMessage(error)}`,
         path: host.inventoryHostname
       });

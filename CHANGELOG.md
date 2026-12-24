@@ -16,6 +16,7 @@
 - The unsupported inventory version error now shows mappings and lists as JSON instead of `[object Object]`, and quotes strings.
 - `all` can no longer be reused as another name in the inventory. A canonical child group named `all` was dropped together with its variables, so `mcp_read_allowed: false` set there had no effect and reads were allowed; it is now rejected with `inventory_group_reserved`. A host named `all` took over the target `all`, which then meant that one host instead of every host; it is now rejected with `inventory_name_collision`.
 - A call that fails as a whole now gives the client its error code. Codes such as `target_not_found`, `policy_denied` and `response_size_exceeded`, and the narrowing guidance for an oversized result, were lost, because the MCP SDK keeps only the message of a thrown error. The result now holds `error_code`, `message` and, when there is any, `guidance`, both as structured content and as JSON text. The text was the bare message before.
+- A YAML tag the server cannot resolve is no longer ignored. With `ansible_password: !vault |`, the encrypted text itself was sent to the device as the password. A read-allowed EOS host whose connection variables use such a tag now fails startup validation with `connection_var_tag_unsupported`, and such a tag on a permission or platform variable, or anywhere in the server config, is rejected. Tags on variables the server does not read, on hosts it never connects to, and Ansible's `!unsafe` keep working.
 
 ## 0.14.0-beta
 
