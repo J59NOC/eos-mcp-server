@@ -443,7 +443,7 @@ still using their individual credentials.
 - Targets must be **inventory host or group names**, not IP addresses.
 - Host/group names must match `^[A-Za-z0-9_.-]+$`.
 - Duplicate YAML keys are rejected.
-- The simplified schema reserves `all`; do not define `groups.all` there.
+- `all` is reserved for the group of every host. Do not use it as the name of a host or of any other group; in canonical YAML it is only the root key.
 - Group graphs must be acyclic.
 - EOS eligibility comes from either:
   - `ansible_network_os: eos`

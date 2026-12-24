@@ -278,6 +278,25 @@ describe("inventory validation", () => {
     delete process.env.EOS_MCP_PASSWORD;
   });
 
+  it.each([
+    ["simplified", ["hosts:", "  all: {}", "  leaf1: {}"]],
+    ["canonical", ["all:", "  hosts:", "    all: {}", "    leaf1: {}"]]
+  ])("rejects a host named all in a %s inventory instead of shadowing the implicit group", async (_schema, lines) => {
+    const result = await validateInventory(await writeTempInventory(lines));
+    expect(result.ok).toBe(false);
+    expect(result.errors.map((error) => error.code)).toEqual(["inventory_name_collision"]);
+  });
+
+  it.each([
+    ["under the root", ["all:", "  children:", "    all:", "      vars: {mcp_read_allowed: false}", "      hosts: {leaf1: {ansible_network_os: eos}}"]],
+    ["without a body", ["all:", "  children:", "    all:"]],
+    ["in a deeper group", ["all:", "  children:", "    leafs:", "      children:", "        all: {vars: {mcp_read_allowed: false}}"]]
+  ])("rejects a canonical child group named all %s instead of dropping its vars", async (_place, lines) => {
+    const result = await validateInventory(await writeTempInventory(lines));
+    expect(result.ok).toBe(false);
+    expect(result.errors.map((error) => error.code)).toEqual(["inventory_group_reserved"]);
+  });
+
   it("rejects conflicting platform declarations", async () => {
     const filePath = await writeTempInventory([
       "hosts:",
