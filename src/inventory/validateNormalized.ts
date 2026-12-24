@@ -2,6 +2,15 @@ import type { NormalizedInventory, ValidationContext } from "./internalTypes.js"
 import { validateSafeName } from "./internalUtils.js";
 
 export function validateNormalizedInventory(inventory: NormalizedInventory, context: ValidationContext): void {
+  // Both schemas have an implicit group all, which is not in inventory.groups, so check it here.
+  if (inventory.hosts.has("all")) {
+    context.errors.push({
+      code: "inventory_name_collision",
+      message: "Host/group name collision: all is the implicit group of every host",
+      path: "all"
+    });
+  }
+
   validateGroupReferences(inventory, context);
   validateGroupGraph(inventory, context);
 }

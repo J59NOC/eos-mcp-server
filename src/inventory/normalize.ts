@@ -195,8 +195,6 @@ function normalizeCanonicalInventory(value: unknown, context: ValidationContext)
     }
   }
 
-  groups.delete("all");
-
   return {
     schemaKind: "canonical-ansible-yaml",
     globalVars,
@@ -276,6 +274,16 @@ function walkCanonicalGroup(
   if (isObject(node["children"])) {
     for (const [childGroupName, childNode] of Object.entries(node["children"])) {
       validateSafeName(childGroupName, "group", context, `${groupName}.children.${childGroupName}`);
+
+      if (childGroupName === "all") {
+        context.errors.push({
+          code: "inventory_group_reserved",
+          message: `Canonical group ${groupName} may not list all as a child; all is the root group`,
+          path: `${groupName}.children.${childGroupName}`
+        });
+        continue;
+      }
+
       childGroups.push(childGroupName);
 
       if (childNode === null || childNode === undefined) {

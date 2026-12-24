@@ -14,6 +14,7 @@
 - `readTimeoutMs` and `overallOperationTimeoutMs` above 2147483647 are now rejected when the config is loaded. Previously Node shortened them to 1 ms, so every read timed out at once.
 - `eos_get_facts` now fails with `facts_payload_invalid` when `show version` returns an array, instead of reporting success without facts.
 - The unsupported inventory version error now shows mappings and lists as JSON instead of `[object Object]`, and quotes strings.
+- `all` can no longer be reused as another name in the inventory. A canonical child group named `all` was dropped together with its variables, so `mcp_read_allowed: false` set there had no effect and reads were allowed; it is now rejected with `inventory_group_reserved`. A host named `all` took over the target `all`, which then meant that one host instead of every host; it is now rejected with `inventory_name_collision`.
 
 ## 0.14.0-beta
 
