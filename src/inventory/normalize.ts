@@ -159,7 +159,9 @@ function normalizeSimplifiedInventory(value: unknown, context: ValidationContext
 }
 
 function normalizeCanonicalInventory(value: unknown, context: ValidationContext): NormalizedInventory | null {
-  if (!isObject(value) || !isObject(value.all)) {
+  // YAML reads a key without a value as null. Like Ansible, treat a group or section without content as empty.
+  const allNode = isObject(value) ? (value.all ?? {}) : undefined;
+  if (!isObject(value) || !isObject(allNode)) {
     context.errors.push({
       code: "inventory_root_invalid",
       message: "Canonical inventory must contain an all mapping/object",
@@ -178,8 +180,7 @@ function normalizeCanonicalInventory(value: unknown, context: ValidationContext)
     }
   }
 
-  const allNode = value.all;
-  const globalVars = readVarsObject(allNode.vars, context, "all.vars");
+  const globalVars = readVarsObject(allNode.vars ?? {}, context, "all.vars");
   const hosts = new Map<string, InventoryVars>();
   const groups = new Map<string, NormalizedGroup>();
 
@@ -225,11 +226,13 @@ function walkCanonicalGroup(
     }
   }
 
-  const vars = readVarsObject(node.vars, context, `${groupName}.vars`);
+  const vars = readVarsObject(node.vars ?? {}, context, `${groupName}.vars`);
+  const hostNodes = node.hosts ?? {};
+  const childNodes = node.children ?? {};
   const hostNames: string[] = [];
   const childGroups: string[] = [];
 
-  if (node.hosts !== undefined && !isObject(node.hosts)) {
+  if (!isObject(hostNodes)) {
     context.errors.push({
       code: "inventory_hosts_invalid",
       message: `Canonical group ${groupName} hosts must be a mapping/object`,
@@ -237,8 +240,8 @@ function walkCanonicalGroup(
     });
   }
 
-  if (isObject(node.hosts)) {
-    for (const [hostName, hostNode] of Object.entries(node.hosts)) {
+  if (isObject(hostNodes)) {
+    for (const [hostName, hostNode] of Object.entries(hostNodes)) {
       validateSafeName(hostName, "host", context, `${groupName}.hosts.${hostName}`);
       hostNames.push(hostName);
 
@@ -263,7 +266,7 @@ function walkCanonicalGroup(
     }
   }
 
-  if (node.children !== undefined && !isObject(node.children)) {
+  if (!isObject(childNodes)) {
     context.errors.push({
       code: "inventory_children_invalid",
       message: `Canonical group ${groupName} children must be a mapping/object`,
@@ -271,8 +274,8 @@ function walkCanonicalGroup(
     });
   }
 
-  if (isObject(node.children)) {
-    for (const [childGroupName, childNode] of Object.entries(node.children)) {
+  if (isObject(childNodes)) {
+    for (const [childGroupName, childNode] of Object.entries(childNodes)) {
       validateSafeName(childGroupName, "group", context, `${groupName}.children.${childGroupName}`);
       childGroups.push(childGroupName);
 

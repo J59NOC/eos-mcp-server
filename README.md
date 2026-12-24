@@ -445,6 +445,7 @@ still using their individual credentials.
 - Duplicate YAML keys are rejected.
 - The simplified schema reserves `all`; do not define `groups.all` there.
 - Group graphs must be acyclic.
+- In canonical YAML, `hosts:`, `vars:` and `children:` may be left empty, as in Ansible.
 - EOS eligibility comes from either:
   - `ansible_network_os: eos`
   - `mcp_platform: arista_eos`
