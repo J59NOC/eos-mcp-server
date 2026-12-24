@@ -126,6 +126,29 @@ describe("inventory validation", () => {
     });
   });
 
+  it.each([
+    ["12345678", "number"],
+    ["1234.5678", "number"],
+    ["true", "boolean"],
+    ["[Secret77]", "object"],
+    ["{Secret77: 1}", "object"]
+  ])("does not print an ansible_password of the wrong type (%s)", async (value, type) => {
+    const scopes = [["vars:"], ["hosts:", "  leaf1:"], ["groups:", "  leafs:", "    vars:"]];
+    const results = await Promise.all(scopes.map(async (scope) =>
+      validateInventory(await writeTempInventory([...scope, `${" ".repeat(scope.length * 2)}ansible_password: ${value}`]))));
+    for (const result of results) {
+      expect(result.errors).toStrictEqual([expect.objectContaining({
+        code: "inventory_var_type_invalid",
+        message: expect.stringMatching(new RegExp(`must be a non-empty string; got ansible_password=<hidden ${type}>$`))
+      })]);
+    }
+  });
+
+  it.each([["", "null"], ['""', '""']])("still says when ansible_password is empty (%s)", async (value, shown) => {
+    const result = await validateInventory(await writeTempInventory(["vars:", `  ansible_password: ${value}`]));
+    expect(result.errors[0]?.message).toBe(`vars.ansible_password must be a non-empty string; got ansible_password=${shown}`);
+  });
+
   it("rejects unknown structural keys in simplified groups", async () => {
     const filePath = await writeTempInventory([
       "hosts:",
