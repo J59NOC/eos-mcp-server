@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import { parseDocument } from "yaml";
+import { isAlias, LineCounter, parseDocument, visit, type Alias, type Document } from "yaml";
 import type { InventoryValidationError } from "./types.js";
 
 export interface ParsedInventoryDocumentResult {
@@ -10,15 +10,21 @@ export interface ParsedInventoryDocumentResult {
 export async function parseInventoryDocument(inventoryPath: string): Promise<ParsedInventoryDocumentResult> {
   try {
     const text = await fs.readFile(inventoryPath, "utf8");
-    const doc = parseDocument(text, { uniqueKeys: true, merge: true, prettyErrors: true });
+    const lineCounter = new LineCounter();
+    const doc = parseDocument(text, { uniqueKeys: true, merge: true, prettyErrors: false, lineCounter });
+    // The parser's own messages quote the inventory, which can hold passwords, so report only the position and the code.
+    const yamlError = (offset: number, reason: string): InventoryValidationError => {
+      const { line, col } = lineCounter.linePos(offset);
+      return { code: "inventory_yaml_invalid", message: `Invalid inventory YAML at line ${line}, column ${col}: ${reason}` };
+    };
 
     if (doc.errors.length > 0) {
-      return {
-        errors: doc.errors.map((error) => ({
-          code: "inventory_yaml_invalid",
-          message: `Invalid inventory YAML: ${error.message}`
-        }))
-      };
+      return { errors: doc.errors.map((error) => yamlError(error.pos[0], error.code)) };
+    }
+
+    const unresolvedAlias = findUnresolvedAlias(doc);
+    if (unresolvedAlias) {
+      return { errors: [yamlError(unresolvedAlias.range[0], "alias without an earlier anchor")] };
     }
 
     return {
@@ -35,4 +41,24 @@ export async function parseInventoryDocument(inventoryPath: string): Promise<Par
       ]
     };
   }
+}
+
+/** Finds the alias for which `doc.toJS()` would throw an error that quotes it. */
+function findUnresolvedAlias(doc: Document.Parsed): Alias.Parsed | undefined {
+  const anchors = new Set<string>();
+  let unresolved: Alias.Parsed | undefined;
+  visit(doc, {
+    Node(_key, node) {
+      if (isAlias(node)) {
+        if (!anchors.has(node.source)) {
+          unresolved = node as Alias.Parsed;
+          return visit.BREAK;
+        }
+      } else if (node.anchor !== undefined) {
+        anchors.add(node.anchor);
+      }
+      return undefined;
+    }
+  });
+  return unresolved;
 }
