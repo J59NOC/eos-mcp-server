@@ -24,7 +24,7 @@ Opening a pull request upstream needs a contributor license agreement with Arist
 - **Reproduce:** serve HTTPS that sends `200`, `Content-Length: 1000` and a few body bytes, then destroys the socket after 100 ms. Call `EapiClient.runShowCommands` with `timeoutMs: 1000`.
 - **Observed:** still pending after 6 s. **Expected:** `eapi_transport_error` when the connection drops.
 - **Suggested fix:** add `response.on("error", rejectOnce)`. With that line, the same reproduction rejects after about 0.1 s with `eapi_transport_error ... aborted`.
-- **Verified:** Node 26.15.0 on Windows, against a local server. Three dropped reads left `read_active_count` at 3 and the next read against a healthy server timed out; with the suggested fix the count was 0 and the next read succeeded.
+- **Verified:** Node 26.15.0 on Windows, against a local server. Three dropped reads left `read_active_count` at 3 and the next read against a healthy server timed out; with the suggested fix the count was 0 and the next read succeeded. Also on cEOS 4.37.0F, by killing its web server in the middle of a `show vlan` response: still pending after 16 s, with `read_active_count` at 1. With the fix, the call failed after about 2 s.
 
 ## 2. `eos_get_facts` reports success for a malformed `show version` payload
 
@@ -78,6 +78,7 @@ Opening a pull request upstream needs a contributor license agreement with Arist
   - `2001:db8::1` (no brackets), `10.0.0.1:8443`, `fe80::1%eth0`, or a port above 65535 (inventory or `defaultConnection`): every request fails with `Invalid URL`.
   - `user@host`: the URL points to `host`, so the request and its credentials go there. Checked on the built URL; nothing was sent.
 - **Fix:** bracket IPv6 literals and reject an invalid endpoint with `connection_endpoint_invalid` where the URL is built.
+- **Verified:** an IPv6 address with cEOS 4.37.0F. It fails with `Invalid URL` before the fix and works after it. The other values were not tried with a device.
 - **Limit:** `validate-inventory --inventory-only` skips connection checks, so it does not report these.
 
 ## 7. Out-of-range read timeouts pass validation
@@ -109,6 +110,7 @@ Opening a pull request upstream needs a contributor license agreement with Arist
 - **Reproduce:** call `eos_run_show` with an unknown target, or with output above `maxResponseSizeBytes`.
 - **Observed:** the result is only a text such as `Unknown inventory target ghost`. The README says an oversized result is rejected "with narrowing guidance". **Expected:** `error_code`, `message` and `guidance`.
 - **Fix:** build the error result where the tools are registered. Only `guidance` is taken from `details`, because `details` can hold device data.
+- **Verified:** an unknown target and an oversized result with cEOS 4.37.0F. Before the fix, both return only the message. After it, both return the code, and the oversized result also returns the guidance.
 - **Compatibility:** the text of a failed call changes from the bare message to JSON that contains it.
 - **Limit:** arguments that do not match a tool's input schema are rejected inside the SDK and still have a message only.
 
@@ -121,6 +123,7 @@ Opening a pull request upstream needs a contributor license agreement with Arist
 - **Cause:** the YAML parser only warns about a tag it does not know and keeps the raw text. The warnings are never read. Any unknown tag (`!vault-encrypted`, `!env`) and any connection variable is affected.
 - **Observed:** a local server received `admin:$ANSIBLE_VAULT;1.1;AES256...` as the credentials.
 - **Fix:** keep such a value apart from ordinary strings and reject it where it is used, with `connection_var_tag_unsupported`. Rejecting it for the whole file would break shared Ansible inventories that use `!vault` for variables the server never reads, or for hosts it never connects to. `!unsafe` keeps its text.
+- **Verified:** cEOS 4.37.0F rejects the login with HTTP 401 and `Bad username/password combination`. With the fix, the server does not start.
 - **Limits:**
   - Vault values are not decrypted. An inventory that sets both `ansible_password: !vault` and `mcp_password_env` for a host is still rejected, as two password sources always were, now with the tag error.
   - `validate-inventory --inventory-only` skips connection checks, so it does not report these.
@@ -190,6 +193,7 @@ Opening a pull request upstream needs a contributor license agreement with Arist
 - **Reproduce:** a `caFile` path that does not exist, is a directory, or is not a PEM certificate.
 - **Observed:** `eapi_transport_error` for every device. For a file without a certificate the message is about the device's certificate and does not mention `caFile`.
 - **Fix:** read the file during the startup connection checks and fail with `connection_ca_file_invalid`. A certificate is required only when a host validates certificates, because the other hosts work without one.
+- **Verified:** with the self-signed certificate of cEOS 4.37.0F as `caFile`, the new check passes and a connection that validates the certificate works.
 - **Limits:**
   - Only the first certificate in the file is checked, and not whether it matches the devices.
   - `validate-inventory --inventory-only` and `probe` do not run these checks.
@@ -214,4 +218,4 @@ Opening a pull request upstream needs a contributor license agreement with Arist
 - **Cause:** EOS repeats the command in its message, as in `CLI command 1 of 1 'show ip route vrf JSON' failed: invalid command`. Any `json` in that message is read as "JSON output is unavailable".
 - **Observed:** `json_output_unavailable` for an invalid command. **Expected:** `eapi_json_rpc_error`.
 - **Fix:** remove the repeated command before looking at the message.
-- **Limit:** the format of the message comes from responses recorded on cEOS 4.34.3M. If another version words it differently, the old behaviour remains.
+- **Limit:** the format of the message comes from responses recorded on cEOS 4.34.3M. vEOS and cEOS 4.37.0F use the same format. If another version words it differently, the old behaviour remains.
