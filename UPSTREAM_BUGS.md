@@ -1,6 +1,6 @@
 # Bugs to report upstream
 
-Found while tightening lint and compiler settings in this fork, and while reviewing that change. Each one exists in `upstream/main` at `ee56203` (0.14.0-beta). The fork's `main` contains a fix for items 1 to 7. Items 8 to 10 have a fix branch only, and the [last section](#found-but-not-fixed-yet) lists bugs without a fix.
+Found while tightening lint and compiler settings in this fork, and while reviewing that change. Each one exists in `upstream/main` at `ee56203` (0.14.0-beta). The fork's `main` contains a fix for items 1 to 7. Items 8 to 17 have a fix branch only.
 
 ## How to fix a bug listed here
 
@@ -127,13 +127,91 @@ Opening a pull request upstream needs a contributor license agreement with Arist
   - On a host that denies reads, the tag error is skipped at startup, and any later error on the same host is not reported.
   - Two groups at the same depth with different `!vault` values no longer count as a conflict, because only the tag is kept. A read-allowed EOS host is still rejected if the value is used.
 
-## Found but not fixed yet
+## 11. The password is printed when `ansible_password` has the wrong type
 
-Reproduced on `upstream/main` with its own locked dependencies, against local servers.
+- **Fix branch:** `fix/password-in-type-error`
+- **Upstream issue:** not filed
+- **Severity:** medium. The message goes to stderr, which MCP clients write to log files, and to the output of `validate-inventory`, which often runs in CI.
+- **Where:** `addTypeError` in `src/inventory/varValidation.ts`.
+- **Cause:** the error for a wrong type includes the value of every variable, and `ansible_password` is no exception.
+- **Reproduce:** `ansible_password: 12345678` without quotes. YAML reads it as a number, which is rejected.
+- **Observed:** `got ansible_password=12345678`. **Expected:** an error without the value.
+- **Fix:** show the type of the value, as in `got ansible_password=<hidden number>`.
+- **Limit:** only `ansible_password` is hidden. The value of `mcp_password_env` is the name of an environment variable and is still printed, so a password written there by mistake is too.
 
-- **An empty `hosts:`, `vars:` or `children:` in a canonical group rejects the whole inventory** (`src/inventory/normalize.ts`, `readVarsObject` in `src/inventory/internalUtils.ts`). Ansible accepts all three.
-- **100 or more references to one YAML anchor reject the whole inventory** (`src/inventory/parse.ts`) with "Excessive alias count indicates a resource exhaustion attack". The `yaml` package allows 100 by default. With the locked 2.8.3 this affects value aliases (`ansible_user: *u`); with 2.9.1 it also affects `<<: *anchor`.
-- **A missing `caFile` passes `validate-inventory` and startup** (`src/eapi/transport.ts` opens the file only when it sends a request). Every read then fails with `eapi_transport_error`.
-- **Misspelt keys in `defaultConnection` are ignored** (`src/config/schema.ts`), while the other levels of the config reject unknown keys.
-- **A command that contains `json` gets the wrong error code** (`classifyJsonRpcError` in `src/eapi/client.ts`). EOS repeats the command in its error message, and any `json` there is read as `json_output_unavailable`. In `auto` mode this also causes a needless retry as text.
-- **An all-digit `ansible_password` is printed in the validation error** (`addTypeError` in `src/inventory/varValidation.ts`): `got ansible_password=12345678`. YAML reads it as a number, which is rejected, and the message includes the value.
+## 12. A YAML syntax error prints the password on or next to that line
+
+- **Fix branch:** `fix/yaml-error-source-text`
+- **Upstream issue:** not filed
+- **Severity:** medium, for the same reason as item 11. It is easier to hit: special characters in a password are a common reason for the syntax error.
+- **Where:** `parseInventoryDocument` in `src/inventory/parse.ts`.
+- **Cause:** with `prettyErrors`, the parser adds the line it fails on to its message, and the line above when the error is at the start of a line. Some messages also repeat a token or the name of an alias.
+- **Reproduce:** `ansible_password: @Secret`, `*Secret`, `Sec: ret` or `"Secret`. A correct password is printed too when the next line is a duplicate key or has a wrong indentation.
+- **Observed:** of 26 inventories with a mistake in or below the password, 21 printed it. This includes 3 cases of item 11.
+- **Fix:** report the position and the parser's error code. Look for an unresolved alias before converting the document, because the conversion error contains its name. With items 11 and 12 fixed, none of the 26 prints the password.
+- **Limits:**
+  - The message no longer explains the error in words.
+  - Errors about names and structural keys still print the name or the key.
+  - Errors in the server config still quote its text. That file has no setting for a password.
+
+## 13. An empty section makes a canonical inventory invalid
+
+- **Fix branch:** `fix/empty-inventory-sections`
+- **Upstream issue:** not filed
+- **Severity:** medium. Ansible accepts the inventory, and this server does not start with it.
+- **Where:** `normalizeCanonicalInventory` and `walkCanonicalGroup` in `src/inventory/normalize.ts`.
+- **Cause:** YAML reads a key without a value as null, but only a missing key counts as empty.
+- **Reproduce:** a group with `hosts:`, `vars:` or `children:` and nothing below it, or `all:` alone.
+- **Observed:** `Canonical group leafs hosts must be a mapping/object`.
+- **Fix:** treat null as empty for these keys.
+- **Limits:**
+  - Simplified inventories still reject an empty section. That format is this project's own, so Ansible does not say what it should mean.
+  - Ansible also accepts a single name, as in `hosts: leaf1`. This is still rejected.
+
+## 14. An inventory with 100 uses of one YAML anchor is rejected
+
+- **Fix branch:** `fix/inventory-alias-limit`
+- **Upstream issue:** not filed
+- **Severity:** medium. An inventory with one alias per host stops working when it grows to 100 hosts.
+- **Where:** `parseInventoryDocument` in `src/inventory/parse.ts`.
+- **Cause:** the `yaml` package allows 100 uses by default, as a guard against documents that expand exponentially.
+- **Reproduce:** 100 hosts with `ansible_user: *user`. With the locked `yaml` 2.8.3, `<<: *anchor` is not counted. With 2.9.1 it is.
+- **Observed:** `Excessive alias count indicates a resource exhaustion attack`.
+- **Fix:** raise the limit to 1,000,000. The count of nested aliases is multiplied, so such documents are still rejected.
+- **Limits:** the time to resolve aliases grows faster than their number: 5,000 take about 0.15 s and 10,000 about 0.6 s. The server config keeps the default limit.
+
+## 15. A `caFile` that cannot be used passes validation
+
+- **Fix branch:** `fix/ca-file-validation`
+- **Upstream issue:** not filed
+- **Severity:** low. Every device request fails, but the server starts and `validate-inventory` reports no error.
+- **Where:** `collectStartupConnectionValidationErrors` in `src/connection/validateStartupConnections.ts`.
+- **Cause:** `NodeHttpsEapiTransport` opens the file only when it sends a request.
+- **Reproduce:** a `caFile` path that does not exist, is a directory, or is not a PEM certificate.
+- **Observed:** `eapi_transport_error` for every device. For a file without a certificate the message is about the device's certificate and does not mention `caFile`.
+- **Fix:** read the file during the startup connection checks and fail with `connection_ca_file_invalid`. A certificate is required only when a host validates certificates, because the other hosts work without one.
+- **Limits:**
+  - Only the first certificate in the file is checked, and not whether it matches the devices.
+  - `validate-inventory --inventory-only` and `probe` do not run these checks.
+
+## 16. Unknown keys in `defaultConnection` are ignored
+
+- **Fix branch:** `fix/default-connection-keys`
+- **Upstream issue:** not filed
+- **Severity:** low.
+- **Where:** `serverConfigFileSchema` in `src/config/schema.ts`.
+- **Cause:** this nested object is not `strict()`, unlike the config itself and `diagnostics`.
+- **Reproduce:** `defaultConnection: {mcpValidateCert: false}`.
+- **Observed:** the config loads and the setting has no effect. **Expected:** `config_schema_invalid`.
+- **Compatibility:** a config with such a key starts today and must be corrected after the fix.
+
+## 17. The word `json` in a command changes the error code
+
+- **Fix branch:** `fix/json-error-classification`
+- **Upstream issue:** not filed
+- **Severity:** low. The error has the wrong code, and `auto` mode sends the failing command a second time.
+- **Where:** `classifyJsonRpcError` in `src/eapi/client.ts`.
+- **Cause:** EOS repeats the command in its message, as in `CLI command 1 of 1 'show ip route vrf JSON' failed: invalid command`. Any `json` in that message is read as "JSON output is unavailable".
+- **Observed:** `json_output_unavailable` for an invalid command. **Expected:** `eapi_json_rpc_error`.
+- **Fix:** remove the repeated command before looking at the message.
+- **Limit:** the format of the message comes from responses recorded on cEOS 4.34.3M. If another version words it differently, the old behaviour remains.
