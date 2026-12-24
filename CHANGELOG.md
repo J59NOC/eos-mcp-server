@@ -20,6 +20,7 @@
 - The error for an `ansible_password` of the wrong type no longer contains the value. YAML reads an unquoted all-digit password as a number, and `ansible_password: 12345678` was then rejected with `got ansible_password=12345678`, which ends up in client logs and CI output. The error now says `got ansible_password=<hidden number>`.
 - Inventory YAML errors no longer quote the inventory. The parser adds the line it fails on, and sometimes the one above, to its message, so a syntax error on or next to an `ansible_password` line printed the password. `inventory_yaml_invalid` now gives the line, the column and the parser's error code, such as `Invalid inventory YAML at line 7, column 25: BAD_SCALAR_START`. An alias without an anchor is reported the same way instead of as `inventory_validation_failed`.
 - A canonical inventory may contain `hosts:`, `vars:`, `children:` or `all:` without content. YAML reads such a key as null, which was rejected as "must be a mapping/object", so one empty section made the whole inventory invalid although Ansible accepts it.
+- An inventory may refer to the same YAML anchor 100 times or more. The parser's default limit rejected it with "Excessive alias count indicates a resource exhaustion attack", for example when every host had `ansible_user: *user`. The limit is now 1,000,000, which still stops nested aliases that expand exponentially.
 
 ## 0.14.0-beta
 
