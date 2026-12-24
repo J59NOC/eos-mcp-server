@@ -464,6 +464,7 @@ still using their individual credentials.
 - Duplicate YAML keys are rejected.
 - `all` is reserved for the group of every host. Do not use it as the name of a host or of any other group; in canonical YAML it is only the root key.
 - Group graphs must be acyclic.
+- In canonical YAML, `hosts:`, `vars:` and `children:` may be left empty, as in Ansible.
 - EOS eligibility comes from either:
   - `ansible_network_os: eos`
   - `mcp_platform: arista_eos`

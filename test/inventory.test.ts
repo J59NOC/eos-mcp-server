@@ -264,6 +264,34 @@ describe("inventory validation", () => {
     delete process.env["EOS_MCP_PASSWORD"];
   });
 
+  it.each([
+    ["hosts", ["all:", "  hosts:", "  children:", "    leafs:", "      hosts:", "        leaf1:"]],
+    ["vars", ["all:", "  vars:", "  children:", "    leafs:", "      vars:", "      hosts:", "        leaf1:"]],
+    ["children", ["all:", "  children:", "    leafs:", "      children:", "      hosts:", "        leaf1:"]],
+    ["hosts of a child group", ["all:", "  hosts:", "    leaf1:", "  children:", "    leafs:", "      hosts:"]]
+  ])("reads an empty canonical %s section as empty, as Ansible does", async (_section, lines) => {
+    const model = await loadInventoryModel(await writeTempInventory(lines));
+    expect(model.hosts.map((host) => host.inventoryHostname)).toStrictEqual(["leaf1"]);
+    expect(model.groups.map((group) => group.name)).toStrictEqual(["all", "leafs"]);
+  });
+
+  it("reads an empty all group the same way as all: {}", async () => {
+    const [empty, mapping] = await Promise.all(["all:", "all: {}"].map(async (line) => validateInventory(await writeTempInventory([line]))));
+    expect(empty?.errors).toStrictEqual([]);
+    expect(empty?.hosts).toStrictEqual(mapping?.hosts);
+  });
+
+  it.each([
+    ["vars", "[a]", "inventory_vars_invalid"],
+    ["vars", '""', "inventory_vars_invalid"],
+    ["hosts", "[leaf1]", "inventory_hosts_invalid"],
+    ["hosts", "false", "inventory_hosts_invalid"],
+    ["children", "0", "inventory_children_invalid"]
+  ])("still rejects a canonical %s section that is %s", async (section, value, code) => {
+    const result = await validateInventory(await writeTempInventory(["all:", "  children:", "    leafs:", `      ${section}: ${value}`]));
+    expect(result.errors).toStrictEqual([expect.objectContaining({ code })]);
+  });
+
   it("accepts canonical hosts with null bodies as empty host vars", async () => {
     process.env["EOS_MCP_PASSWORD"] = "secret";
     const filePath = await writeTempInventory([
