@@ -611,6 +611,8 @@ Default behavior performs:
 
 Use `--inventory-only` to skip the startup connection checks.
 
+A YAML syntax error is reported with its line, column and an error code. The line itself is not shown, because it can contain a password.
+
 With `--json`, a valid inventory's result includes `hosts`, the same per-host entries `eos_list_inventory` returns with ineligible hosts included, so `read_allowed`, `diagnostics_allowed` and `packet_capture_allowed` can be checked before serving.
 
 ### `print-server-info`

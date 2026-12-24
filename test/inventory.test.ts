@@ -43,6 +43,29 @@ describe("inventory validation", () => {
     expect(result.errors.some((error) => error.message.includes("cycle"))).toBe(true);
   });
 
+  it.each([
+    ["a reserved first character", ["ansible_password: @Secret77"], "line 3, column 23: BAD_SCALAR_START"],
+    ["an unquoted colon", ["ansible_password: Sec: ret77"], "line 3, column 23: BLOCK_AS_IMPLICIT_KEY"],
+    ["a missing closing quote", ['ansible_password: "Secret77'], "line 3, column 32: MISSING_CHAR"],
+    ["text after a block indicator", ["ansible_password: |Secret77"], "line 3, column 24: UNEXPECTED_TOKEN"],
+    ["an unknown tag prefix", ["ansible_password: !Sec!ret77"], "line 3, column 23: TAG_RESOLVE_FAILED"],
+    ["an unresolved alias", ["ansible_password: *Secret77"], "line 3, column 23: alias without an earlier anchor"],
+    ["a duplicate key below the password", ["ansible_password: Secret77", "ansible_password: x"], "line 4, column 5: DUPLICATE_KEY"],
+    ["a line below the password that is indented too far", ["ansible_password: Secret77", " ansible_user: x"], "line 3, column 23: BLOCK_AS_IMPLICIT_KEY"]
+  ])("gives the position but not the text of a YAML error: %s", async (_label, lines, expected) => {
+    const result = await validateInventory(await writeTempInventory(["hosts:", "  leaf1:", ...lines.map((line) => `    ${line}`)]));
+    expect(result.errors[0]).toStrictEqual({ code: "inventory_yaml_invalid", message: `Invalid inventory YAML at ${expected}` });
+    expect(JSON.stringify(result)).not.toMatch(/Secret77|ret77/);
+  });
+
+  it("accepts an alias to an anchor that is defined earlier", async () => {
+    const model = await loadInventoryModel(await writeTempInventory([
+      "vars: &defaults", "  ansible_user: &user admin",
+      "hosts:", "  leaf1:", "    <<: *defaults", "    mcp_platform: arista_eos", "  leaf2:", "    ansible_user: *user"
+    ]));
+    expect(model.hosts.map((host) => host.effectiveVars["ansible_user"])).toStrictEqual(["admin", "admin"]);
+  });
+
   it("rejects unknown group host references in simplified inventory", async () => {
     const filePath = await writeTempInventory([
       "hosts:",
