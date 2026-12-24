@@ -130,4 +130,48 @@ describe("stdio MCP smoke test", () => {
     },
     20_000
   );
+
+  it("gives the client the error code and guidance of a request-level failure", async () => {
+    const inventoryPath = await writeTempInventory([
+      "hosts:",
+      "  leaf1:",
+      "    ansible_host: 127.0.0.1",
+      "    ansible_httpapi_port: 1",
+      "    ansible_network_os: eos",
+      "    ansible_user: admin",
+      "    ansible_password: secret"
+    ]);
+    const configPath = await writeTempInventory([`inventory: ${JSON.stringify(inventoryPath)}`, "maxResponseSizeBytes: 1"]);
+    const client = new Client({ name: "eos-mcp-error-test", version: "0.1.0" }, { capabilities: {} });
+
+    try {
+      await client.connect(new StdioClientTransport({
+        command: process.execPath,
+        args: [path.resolve("node_modules/tsx/dist/cli.mjs"), "src/index.ts", "serve", "--config", configPath],
+        cwd: process.cwd(),
+        stderr: "ignore"
+      }));
+
+      const callFailing = async (args: Record<string, unknown>): Promise<unknown> => {
+        const result = CallToolResultSchema.parse(await client.callTool({ name: "eos_run_show", arguments: args }));
+        expect(result.isError).toBe(true);
+        const [block] = result.content;
+        // Clients that read only the text get the same fields.
+        expect(JSON.parse(block?.type === "text" ? block.text : "")).toEqual(result.structuredContent);
+        return result.structuredContent;
+      };
+
+      expect(await callFailing({ target: "ghost", command: "show version" })).toEqual({
+        error_code: "target_not_found",
+        message: "Unknown inventory target ghost"
+      });
+      expect(await callFailing({ target: "leaf1", command: "show version" })).toEqual({
+        error_code: "response_size_exceeded",
+        message: expect.stringContaining("maxResponseSizeBytes 1"),
+        guidance: expect.any(String)
+      });
+    } finally {
+      await client.close();
+    }
+  }, 20_000);
 });

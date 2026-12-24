@@ -6,11 +6,12 @@ import type { z } from "zod";
 import type { ResolvedServerConfig } from "../config/schema.js";
 import { EapiDeviceReader, type EosDeviceReader } from "../connection/eosDeviceReader.js";
 import { APP_NAME, APP_VERSION } from "../core/version.js";
-import { toErrorMessage } from "../core/errors.js";
+import { AppError, toErrorMessage } from "../core/errors.js";
 import { EapiClient } from "../eapi/client.js";
 import { EapiDiagnosticRunner } from "../diagnostics/eapiRunner.js";
 import { DiagnosticExecutor } from "../diagnostics/executor.js";
 import { EapiSlots, eapiSlotLimits } from "../operations/eapiSlots.js";
+import { buildErrorToolResult } from "./toolResult.js";
 import { buildPacketCaptureToolResult, packetCaptureInputSchema } from "./tools/packetCapture.js";
 import { buildPingToolResult, pingInputSchema } from "./tools/ping.js";
 import { buildTracerouteToolResult, tracerouteInputSchema } from "./tools/traceroute.js";
@@ -140,6 +141,7 @@ export async function startMcpServer(config: ResolvedServerConfig, inventoryMode
   ) => void;
 
   for (const tool of buildToolDefinitions({ runtimeContext, inventoryModel, config, deviceReader, diagnostics })) {
+    const handler = tool.handler as (args: unknown, extra: { signal: AbortSignal }) => Promise<unknown>;
     registerTool(
       tool.name,
       {
@@ -147,7 +149,17 @@ export async function startMcpServer(config: ResolvedServerConfig, inventoryMode
         inputSchema: tool.inputSchema,
         annotations: tool.annotations
       },
-      tool.handler as (args: unknown, extra: { signal: AbortSignal }) => Promise<unknown>
+      async (args, extra) => {
+        try {
+          return await handler(args, extra);
+        } catch (error) {
+          // The SDK keeps only the message of a thrown error, so the code has to be put in the result here.
+          if (error instanceof AppError) {
+            return buildErrorToolResult(error);
+          }
+          throw error;
+        }
+      }
     );
   }
 
