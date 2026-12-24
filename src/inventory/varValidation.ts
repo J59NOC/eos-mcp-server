@@ -19,6 +19,9 @@ const NON_EMPTY_STRING_VAR_KEYS = new Set([
   "ansible_password"
 ]);
 
+/** Errors end up in logs, so they must not show the value of these. */
+const SECRET_VAR_KEYS = new Set(["ansible_password"]);
+
 const POSITIVE_INTEGER_VAR_KEYS = new Set(["ansible_httpapi_port"]);
 
 export function validateKnownInventoryVarTypes(inventory: NormalizedInventory, context: ValidationContext): void {
@@ -85,9 +88,11 @@ function isPositiveIntegerLike(value: unknown): boolean {
 }
 
 function addTypeError(context: ValidationContext, path: string, key: string, value: unknown, expected: string): void {
+  const isHidden = SECRET_VAR_KEYS.has(key) && value !== null && value !== "";
+  const shownValue = isHidden ? `<hidden ${typeof value}>` : JSON.stringify(value);
   context.errors.push({
     code: "inventory_var_type_invalid",
-    message: `${path} must be ${expected}; got ${key}=${JSON.stringify(value)}`,
+    message: `${path} must be ${expected}; got ${key}=${shownValue}`,
     path
   });
 }
