@@ -43,6 +43,7 @@ export const serverConfigFileSchema = z
         mcpValidateCerts: z.boolean().optional(),
         mcpPasswordEnv: z.string().min(1).optional()
       })
+      .strict()
       .optional()
   })
   .strict();

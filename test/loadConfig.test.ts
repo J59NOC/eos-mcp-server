@@ -121,4 +121,25 @@ describe("loadServerConfig", () => {
       code: "config_schema_invalid"
     } satisfies Partial<AppError>);
   });
+
+  it.each(["ansible_user: admin", "mcpValidateCert: true", "port: 8443"])("rejects an unknown defaultConnection key (%s)", async (line) => {
+    const configPath = await writeTempConfig(["defaultConnection:", "  ansibleUser: admin", `  ${line}`]);
+
+    await expect(loadServerConfig({ command: "serve", configPath })).rejects.toMatchObject({
+      code: "config_schema_invalid",
+      message: `Invalid server config: defaultConnection: Unrecognized key: "${line.split(":")[0]}"`
+    } satisfies Partial<AppError>);
+  });
+
+  it("accepts every documented defaultConnection key", async () => {
+    const configPath = await writeTempConfig([
+      "defaultConnection:", "  ansibleUser: admin", "  ansibleHttpapiPort: 8443", "  mcpValidateCerts: false", "  mcpPasswordEnv: EOS_MCP_PASSWORD"
+    ]);
+
+    const config = await loadServerConfig({ command: "serve", configPath });
+
+    expect(config.defaultConnection).toStrictEqual({
+      ansibleUser: "admin", ansibleHttpapiPort: 8443, mcpValidateCerts: false, mcpPasswordEnv: "EOS_MCP_PASSWORD"
+    });
+  });
 });

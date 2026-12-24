@@ -204,6 +204,8 @@ Supported config fields:
 - `defaultConnection.mcpValidateCerts`
 - `defaultConnection.mcpPasswordEnv`
 
+Unknown keys fail config loading.
+
 For read tools, `readTimeoutMs` applies to each device eAPI request. `overallOperationTimeoutMs`, when set, bounds the whole read-tool call and aborts in-flight device requests once the limit is reached. `maxLoggingMessagesPerRequest` caps `eos_show_logging.message_count` and defaults to 1000. `maxResponseSizeBytes` limits both the buffered HTTP response from each device and the final serialized result of device read operations. `eapiVersion` selects the eAPI JSON output schema sent as the `runCmds` `version` parameter: `latest` (the default) returns the current schema for each command, and `1` pins the original schema for consumers that depend on it. It only affects JSON output, so `eos_get_running_config` and `eos_show_logging` are unchanged.
 
 `eos_run_show` runs unprivileged, except for a request made up entirely of Privileged Show Commands, which runs with `enable`. The server alone holds that list (currently `show event-monitor`, matched on whole words, case-insensitively), and `privilegedShowCommands` can only narrow it. Each result in a privileged request carries `privileged: true`, and `eos_get_server_info` reports the setting under `capabilities.privileged_show_commands`. See [ADR 0011](docs/adr/0011-event-monitor-queries.md).
