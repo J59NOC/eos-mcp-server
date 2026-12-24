@@ -524,6 +524,12 @@ Example:
 export EOS_MCP_PASSWORD='replace-with-device-password'
 ```
 
+Ansible Vault values are not decrypted. A read-allowed EOS host whose
+connection variables use `!vault` fails startup validation with
+`connection_var_tag_unsupported`. Replace a vaulted `ansible_password` with
+`mcp_password_env`; setting both is still invalid. `!vault` on variables this
+server does not read is accepted.
+
 ## TLS behavior
 
 - HTTPS only

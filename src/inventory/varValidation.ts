@@ -1,3 +1,4 @@
+import { UnresolvedYamlTag } from "../utils/value.js";
 import type { InventoryVars, NormalizedInventory, ValidationContext } from "./internalTypes.js";
 import type { InventorySchemaKind } from "./types.js";
 
@@ -18,6 +19,9 @@ const NON_EMPTY_STRING_VAR_KEYS = new Set([
   "mcp_password_env",
   "ansible_password"
 ]);
+
+/** Variables that decide access. Everything else here is needed only to connect to a host. */
+const ACCESS_VAR_KEYS = new Set([...BOOLEAN_VAR_KEYS, "ansible_network_os", "mcp_platform"]);
 
 const POSITIVE_INTEGER_VAR_KEYS = new Set(["ansible_httpapi_port"]);
 
@@ -48,6 +52,11 @@ function validateVarSet(
         message: `${valuePath} is supported only in canonical Ansible-style inventories`,
         path: valuePath
       });
+      continue;
+    }
+
+    // resolveEapiConnection rejects these, and only for hosts and variables the server uses.
+    if (value instanceof UnresolvedYamlTag && !ACCESS_VAR_KEYS.has(key)) {
       continue;
     }
 

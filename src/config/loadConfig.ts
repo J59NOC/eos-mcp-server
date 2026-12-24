@@ -20,8 +20,10 @@ export async function loadServerConfig(options: CliOptions): Promise<ResolvedSer
     const text = await readConfigFile(resolvedConfigPath);
     const doc = parseDocument(text, { uniqueKeys: true, merge: true, prettyErrors: true });
 
-    if (doc.errors.length > 0) {
-      throw new AppError("config_invalid_yaml", `Invalid server config YAML: ${doc.errors.map((error) => error.message).join("; ")}`);
+    // An unknown tag is only a warning, but it means the raw text is not the value.
+    const problems = [...doc.errors, ...doc.warnings.filter((warning) => warning.code === "TAG_RESOLVE_FAILED")];
+    if (problems.length > 0) {
+      throw new AppError("config_invalid_yaml", `Invalid server config YAML: ${problems.map((problem) => problem.message).join("; ")}`);
     }
 
     const raw = doc.toJS();

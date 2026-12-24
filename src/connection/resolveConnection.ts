@@ -2,7 +2,7 @@ import { AppError } from "../core/errors.js";
 import type { ResolvedServerConfig } from "../config/schema.js";
 import type { InventoryHostModel } from "../inventory/types.js";
 import type { EapiConnectionConfig } from "../eapi/types.js";
-import { readBoolean, readNonEmptyString, readPositiveInteger } from "../utils/value.js";
+import { readBoolean, readNonEmptyString, readPositiveInteger, UnresolvedYamlTag } from "../utils/value.js";
 
 export function resolveEapiConnection(
   config: ResolvedServerConfig,
@@ -10,12 +10,24 @@ export function resolveEapiConnection(
   httpTimeoutMs: number = config.readTimeoutMs
 ): EapiConnectionConfig {
   const effectiveVars = host.effectiveVars;
+  const readVar = (key: string): unknown => {
+    const value = effectiveVars[key];
+    if (value instanceof UnresolvedYamlTag) {
+      throw new AppError(
+        "connection_var_tag_unsupported",
+        // Without the tag itself: an unquoted password that starts with ! is read as one.
+        `${key} for host ${host.inventoryHostname} has a YAML tag that this server cannot resolve, such as !vault`
+      );
+    }
+    return value;
+  };
+  readVar("ansible_host"); // resolvedEndpoint falls back to the inventory name when ansible_host is not a string
   const endpointHost = host.resolvedEndpoint;
   const port =
-    readPositiveInteger(effectiveVars.ansible_httpapi_port) ?? config.defaultConnection.ansibleHttpapiPort ?? 443;
+    readPositiveInteger(readVar("ansible_httpapi_port")) ?? config.defaultConnection.ansibleHttpapiPort ?? 443;
   const username =
-    readNonEmptyString(effectiveVars.mcp_user) ??
-    readNonEmptyString(effectiveVars.ansible_user) ??
+    readNonEmptyString(readVar("mcp_user")) ??
+    readNonEmptyString(readVar("ansible_user")) ??
     config.defaultConnection.ansibleUser;
 
   if (!username) {
@@ -23,8 +35,8 @@ export function resolveEapiConnection(
   }
 
   const hostPasswordSources: Array<{ kind: "env" | "literal"; value: string }> = [];
-  const passwordEnv = readNonEmptyString(effectiveVars.mcp_password_env);
-  const literalPassword = readNonEmptyString(effectiveVars.ansible_password);
+  const passwordEnv = readNonEmptyString(readVar("mcp_password_env"));
+  const literalPassword = readNonEmptyString(readVar("ansible_password"));
   const defaultPasswordEnv = config.defaultConnection.mcpPasswordEnv;
 
   if (passwordEnv) {
