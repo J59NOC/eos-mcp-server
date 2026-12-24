@@ -230,11 +230,15 @@ const KNOWN_EOS_ERRORS: readonly { errorCode: string; jsonRpcCode: number; signa
   }
 ];
 
+/** EOS repeats the failed command before the reason. Its words come from the caller and say nothing about the failure. */
+const FAILED_COMMAND_PATTERN = /^CLI command \d+ of \d+ '.*' failed: /s;
+
 function classifyJsonRpcError(message: string, data: unknown, code: number | string): { errorCode: string; hint?: string } {
   const { topLevelStrings, commandErrorStrings } = extractJsonRpcErrorDataStrings(data);
-  const messageAndTopLevelText = [message, ...topLevelStrings].join(" ").toLowerCase();
+  const reason = message.replace(FAILED_COMMAND_PATTERN, "");
+  const messageAndTopLevelText = [reason, ...topLevelStrings].join(" ").toLowerCase();
 
-  if (messageAndTopLevelText.includes("json") || (code === 1003 && message.toLowerCase().includes("unconverted command"))) {
+  if (messageAndTopLevelText.includes("json") || (code === 1003 && reason.toLowerCase().includes("unconverted command"))) {
     return { errorCode: "json_output_unavailable" };
   }
 

@@ -130,4 +130,62 @@ describe("stdio MCP smoke test", () => {
     },
     20_000
   );
+
+  it("gives the client the error code and guidance of a request-level failure", async () => {
+    const inventoryPath = await writeTempInventory([
+      "hosts:",
+      "  leaf1:",
+      "    ansible_host: 127.0.0.1",
+      "    ansible_httpapi_port: 1",
+      "    ansible_network_os: eos",
+      "    ansible_user: admin",
+      "    ansible_password: secret"
+    ]);
+    const configPath = await writeTempInventory([`inventory: ${JSON.stringify(inventoryPath)}`, "maxResponseSizeBytes: 1"]);
+    const client = new Client({ name: "eos-mcp-error-test", version: "0.1.0" }, { capabilities: {} });
+
+    try {
+      await client.connect(new StdioClientTransport({
+        command: process.execPath,
+        args: [path.resolve("node_modules/tsx/dist/cli.mjs"), "src/index.ts", "serve", "--config", configPath],
+        cwd: process.cwd(),
+        stderr: "ignore"
+      }));
+
+      const callFailing = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
+        const result = CallToolResultSchema.parse(await client.callTool({ name, arguments: args }));
+        expect(result.isError).toBe(true);
+        const [block] = result.content;
+        // Clients that read only the text get the same fields.
+        expect(JSON.parse(block?.type === "text" ? block.text : "")).toStrictEqual(result.structuredContent);
+        return result.structuredContent;
+      };
+
+      const requiredArguments: Record<string, Record<string, unknown>> = {
+        eos_get_facts: {},
+        eos_get_running_config: {},
+        eos_packet_capture: { interface: "Ethernet1" },
+        eos_ping: { destinations: ["10.0.0.1"] },
+        eos_probe_devices: {},
+        eos_run_show: { command: "show version" },
+        eos_show_logging: {},
+        eos_traceroute: { destinations: ["10.0.0.1"] }
+      };
+      const { tools } = await client.listTools();
+      const targetTools = tools.filter((tool) => Object.hasOwn(tool.inputSchema.properties ?? {}, "target")).map((tool) => tool.name);
+      expect(targetTools.toSorted()).toStrictEqual(Object.keys(requiredArguments));
+
+      const unknownTarget = { error_code: "target_not_found", message: "Unknown inventory target ghost" };
+      await Promise.all(targetTools.map(async (name) => {
+        await expect(callFailing(name, { ...requiredArguments[name], target: "ghost" })).resolves.toStrictEqual(unknownTarget);
+      }));
+      await expect(callFailing("eos_run_show", { target: "leaf1", command: "show version" })).resolves.toStrictEqual({
+        error_code: "response_size_exceeded",
+        message: expect.stringContaining("maxResponseSizeBytes 1"),
+        guidance: expect.any(String)
+      });
+    } finally {
+      await client.close();
+    }
+  }, 20_000);
 });

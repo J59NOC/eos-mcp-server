@@ -204,6 +204,8 @@ Supported config fields:
 - `defaultConnection.mcpValidateCerts`
 - `defaultConnection.mcpPasswordEnv`
 
+Unknown keys fail config loading.
+
 For read tools, `readTimeoutMs` applies to each device eAPI request. `overallOperationTimeoutMs`, when set, bounds the whole read-tool call and aborts in-flight device requests once the limit is reached. `maxLoggingMessagesPerRequest` caps `eos_show_logging.message_count` and defaults to 1000. `maxResponseSizeBytes` limits both the buffered HTTP response from each device and the final serialized result of device read operations. `eapiVersion` selects the eAPI JSON output schema sent as the `runCmds` `version` parameter: `latest` (the default) returns the current schema for each command, and `1` pins the original schema for consumers that depend on it. It only affects JSON output, so `eos_get_running_config` and `eos_show_logging` are unchanged.
 
 `eos_run_show` runs unprivileged, except for a request made up entirely of Privileged Show Commands, which runs with `enable`. The server alone holds that list (currently `show event-monitor`, matched on whole words, case-insensitively), and `privilegedShowCommands` can only narrow it. Each result in a privileged request carries `privileged: true`, and `eos_get_server_info` reports the setting under `capabilities.privileged_show_commands`. See [ADR 0011](docs/adr/0011-event-monitor-queries.md).
@@ -462,8 +464,9 @@ still using their individual credentials.
 - Targets must be **inventory host or group names**, not IP addresses.
 - Host/group names must match `^[A-Za-z0-9_.-]+$`.
 - Duplicate YAML keys are rejected.
-- The simplified schema reserves `all`; do not define `groups.all` there.
+- `all` is reserved for the group of every host. Do not use it as the name of a host or of any other group; in canonical YAML it is only the root key.
 - Group graphs must be acyclic.
+- In canonical YAML, `hosts:`, `vars:` and `children:` may be left empty, as in Ansible.
 - EOS eligibility comes from either:
   - `ansible_network_os: eos`
   - `mcp_platform: arista_eos`
@@ -543,11 +546,17 @@ Example:
 export EOS_MCP_PASSWORD='replace-with-device-password'
 ```
 
+Ansible Vault values are not decrypted. A read-allowed EOS host whose
+connection variables use `!vault` fails startup validation with
+`connection_var_tag_unsupported`. Replace a vaulted `ansible_password` with
+`mcp_password_env`; setting both is still invalid. `!vault` on variables this
+server does not read is accepted.
+
 ## TLS behavior
 
 - HTTPS only
 - certificate validation is **on by default**
-- optional custom CA bundle via config file `caFile`
+- optional custom CA bundle (PEM) via config file `caFile`; startup fails with `connection_ca_file_invalid` when it cannot be used
 - per-target or inherited inventory override via `mcp_validate_certs: false` (or `ansible_httpapi_validate_certs: false`)
 
 There is currently **no CLI `--insecure` flag**.
@@ -604,6 +613,8 @@ Default behavior performs:
 - startup-style connection validation for EOS-eligible hosts using the loaded config/default connection settings
 
 Use `--inventory-only` to skip the startup connection checks.
+
+A YAML syntax error is reported with its line, column and an error code. The line itself is not shown, because it can contain a password.
 
 With `--json`, a valid inventory's result includes `hosts`, the same per-host entries `eos_list_inventory` returns with ineligible hosts included, so `read_allowed`, `diagnostics_allowed` and `packet_capture_allowed` can be checked before serving.
 

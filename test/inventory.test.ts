@@ -43,6 +43,29 @@ describe("inventory validation", () => {
     expect(result.errors.some((error) => error.message.includes("cycle"))).toBe(true);
   });
 
+  it.each([
+    ["a reserved first character", ["ansible_password: @Secret77"], "line 3, column 23: BAD_SCALAR_START"],
+    ["an unquoted colon", ["ansible_password: Sec: ret77"], "line 3, column 23: BLOCK_AS_IMPLICIT_KEY"],
+    ["a missing closing quote", ['ansible_password: "Secret77'], "line 3, column 32: MISSING_CHAR"],
+    ["text after a block indicator", ["ansible_password: |Secret77"], "line 3, column 24: UNEXPECTED_TOKEN"],
+    ["an unknown tag prefix", ["ansible_password: !Sec!ret77"], "line 3, column 23: TAG_RESOLVE_FAILED"],
+    ["an unresolved alias", ["ansible_password: *Secret77"], "line 3, column 23: alias without an earlier anchor"],
+    ["a duplicate key below the password", ["ansible_password: Secret77", "ansible_password: x"], "line 4, column 5: DUPLICATE_KEY"],
+    ["a line below the password that is indented too far", ["ansible_password: Secret77", " ansible_user: x"], "line 3, column 23: BLOCK_AS_IMPLICIT_KEY"]
+  ])("gives the position but not the text of a YAML error: %s", async (_label, lines, expected) => {
+    const result = await validateInventory(await writeTempInventory(["hosts:", "  leaf1:", ...lines.map((line) => `    ${line}`)]));
+    expect(result.errors[0]).toStrictEqual({ code: "inventory_yaml_invalid", message: `Invalid inventory YAML at ${expected}` });
+    expect(JSON.stringify(result)).not.toMatch(/Secret77|ret77/);
+  });
+
+  it("accepts an alias to an anchor that is defined earlier", async () => {
+    const model = await loadInventoryModel(await writeTempInventory([
+      "vars: &defaults", "  ansible_user: &user admin",
+      "hosts:", "  leaf1:", "    <<: *defaults", "    mcp_platform: arista_eos", "  leaf2:", "    ansible_user: *user"
+    ]));
+    expect(model.hosts.map((host) => host.effectiveVars["ansible_user"])).toStrictEqual(["admin", "admin"]);
+  });
+
   it("rejects unknown group host references in simplified inventory", async () => {
     const filePath = await writeTempInventory([
       "hosts:",
@@ -124,6 +147,29 @@ describe("inventory validation", () => {
       message: `Unsupported simplified inventory version: ${shown}`,
       path: "version"
     });
+  });
+
+  it.each([
+    ["12345678", "number"],
+    ["1234.5678", "number"],
+    ["true", "boolean"],
+    ["[Secret77]", "object"],
+    ["{Secret77: 1}", "object"]
+  ])("does not print an ansible_password of the wrong type (%s)", async (value, type) => {
+    const scopes = [["vars:"], ["hosts:", "  leaf1:"], ["groups:", "  leafs:", "    vars:"]];
+    const results = await Promise.all(scopes.map(async (scope) =>
+      validateInventory(await writeTempInventory([...scope, `${" ".repeat(scope.length * 2)}ansible_password: ${value}`]))));
+    for (const result of results) {
+      expect(result.errors).toStrictEqual([expect.objectContaining({
+        code: "inventory_var_type_invalid",
+        message: expect.stringMatching(new RegExp(`must be a non-empty string; got ansible_password=<hidden ${type}>$`))
+      })]);
+    }
+  });
+
+  it.each([["", "null"], ['""', '""']])("still says when ansible_password is empty (%s)", async (value, shown) => {
+    const result = await validateInventory(await writeTempInventory(["vars:", `  ansible_password: ${value}`]));
+    expect(result.errors[0]?.message).toBe(`vars.ansible_password must be a non-empty string; got ansible_password=${shown}`);
   });
 
   it("rejects unknown structural keys in simplified groups", async () => {
@@ -216,6 +262,34 @@ describe("inventory validation", () => {
     expect(leaf1!.groupMemberships).toContain("FABRIC");
     expect(leaf1!.groupMemberships).toContain("NETWORK_SERVICES");
     delete process.env["EOS_MCP_PASSWORD"];
+  });
+
+  it.each([
+    ["hosts", ["all:", "  hosts:", "  children:", "    leafs:", "      hosts:", "        leaf1:"]],
+    ["vars", ["all:", "  vars:", "  children:", "    leafs:", "      vars:", "      hosts:", "        leaf1:"]],
+    ["children", ["all:", "  children:", "    leafs:", "      children:", "      hosts:", "        leaf1:"]],
+    ["hosts of a child group", ["all:", "  hosts:", "    leaf1:", "  children:", "    leafs:", "      hosts:"]]
+  ])("reads an empty canonical %s section as empty, as Ansible does", async (_section, lines) => {
+    const model = await loadInventoryModel(await writeTempInventory(lines));
+    expect(model.hosts.map((host) => host.inventoryHostname)).toStrictEqual(["leaf1"]);
+    expect(model.groups.map((group) => group.name)).toStrictEqual(["all", "leafs"]);
+  });
+
+  it("reads an empty all group the same way as all: {}", async () => {
+    const [empty, mapping] = await Promise.all(["all:", "all: {}"].map(async (line) => validateInventory(await writeTempInventory([line]))));
+    expect(empty?.errors).toStrictEqual([]);
+    expect(empty?.hosts).toStrictEqual(mapping?.hosts);
+  });
+
+  it.each([
+    ["vars", "[a]", "inventory_vars_invalid"],
+    ["vars", '""', "inventory_vars_invalid"],
+    ["hosts", "[leaf1]", "inventory_hosts_invalid"],
+    ["hosts", "false", "inventory_hosts_invalid"],
+    ["children", "0", "inventory_children_invalid"]
+  ])("still rejects a canonical %s section that is %s", async (section, value, code) => {
+    const result = await validateInventory(await writeTempInventory(["all:", "  children:", "    leafs:", `      ${section}: ${value}`]));
+    expect(result.errors).toStrictEqual([expect.objectContaining({ code })]);
   });
 
   it("accepts canonical hosts with null bodies as empty host vars", async () => {
@@ -320,6 +394,25 @@ describe("inventory validation", () => {
     delete process.env["EOS_MCP_PASSWORD"];
   });
 
+  it.each([
+    ["simplified", ["hosts:", "  all: {}", "  leaf1: {}"]],
+    ["canonical", ["all:", "  hosts:", "    all: {}", "    leaf1: {}"]]
+  ])("rejects a host named all in a %s inventory instead of shadowing the implicit group", async (_schema, lines) => {
+    const result = await validateInventory(await writeTempInventory(lines));
+    expect(result.ok).toBe(false);
+    expect(result.errors.map((error) => error.code)).toStrictEqual(["inventory_name_collision"]);
+  });
+
+  it.each([
+    ["under the root", ["all:", "  children:", "    all:", "      vars: {mcp_read_allowed: false}", "      hosts: {leaf1: {ansible_network_os: eos}}"]],
+    ["without a body", ["all:", "  children:", "    all:"]],
+    ["in a deeper group", ["all:", "  children:", "    leafs:", "      children:", "        all: {vars: {mcp_read_allowed: false}}"]]
+  ])("rejects a canonical child group named all %s instead of dropping its vars", async (_place, lines) => {
+    const result = await validateInventory(await writeTempInventory(lines));
+    expect(result.ok).toBe(false);
+    expect(result.errors.map((error) => error.code)).toStrictEqual(["inventory_group_reserved"]);
+  });
+
   it("rejects conflicting platform declarations", async () => {
     const filePath = await writeTempInventory([
       "hosts:",
@@ -332,6 +425,25 @@ describe("inventory validation", () => {
     const result = await validateInventory(filePath);
     expect(result.ok).toBe(false);
     expect(result.errors.some((error) => error.code === "inventory_platform_conflict")).toBe(true);
+  });
+
+  it.each([
+    ["a value", "ansible_user: *user"],
+    ["a merged mapping", "<<: *credentials"]
+  ])("accepts an inventory where every host refers to %s by alias", async (_label, line) => {
+    const hostCount = 500;
+    const model = await loadInventoryModel(await writeTempInventory([
+      "vars: &credentials", "  ansible_user: &user admin",
+      "hosts:", ...Array.from({ length: hostCount }, (_, index) => `  leaf${index}: {ansible_network_os: eos, ${line}}`)
+    ]));
+    expect(model.hosts).toHaveLength(hostCount);
+    expect(model.hosts.every((host) => host.effectiveVars["ansible_user"] === "admin")).toBe(true);
+  });
+
+  it("still rejects aliases that expand exponentially", async () => {
+    const levels = Array.from({ length: 8 }, (_, level) => `  a${level + 1}: &a${level + 1} [${Array.from({ length: 10 }, () => `*a${level}`).join(", ")}]`);
+    const result = await validateInventory(await writeTempInventory(["vars:", "  a0: &a0 [x]", ...levels, "hosts: {}"]));
+    expect(result.errors).toStrictEqual([expect.objectContaining({ message: expect.stringContaining("Excessive alias count") })]);
   });
 });
 

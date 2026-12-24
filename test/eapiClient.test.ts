@@ -68,14 +68,14 @@ describe("resolveEapiConnection", () => {
     { reason: "a scheme", endpoint: "https://leaf1" },
     { reason: "an inventory port above 65535", endpoint: "leaf1", port: 65_536 },
     { reason: "a default port above 65535", endpoint: "leaf1", defaultPort: 65_536 }
-  ])("reports an eligible host at startup when its endpoint has $reason", ({ endpoint, port, defaultPort }) => {
+  ])("reports an eligible host at startup when its endpoint has $reason", async ({ endpoint, port, defaultPort }) => {
     const model = buildInventoryModel({
       resolvedEndpoint: endpoint,
       effectiveVars: { ansible_user: "admin", ansible_password: "secret", ...(port === undefined ? {} : { ansible_httpapi_port: port }) }
     });
     const config = buildConfig({ defaultConnection: defaultPort === undefined ? {} : { ansibleHttpapiPort: defaultPort } });
 
-    expect(collectStartupConnectionValidationErrors(config, model)).toStrictEqual([
+    await expect(collectStartupConnectionValidationErrors(config, model)).resolves.toStrictEqual([
       { code: "connection_endpoint_invalid", message: expect.stringContaining(`address ${endpoint}, port `), path: "leaf1" }
     ]);
   });
@@ -438,6 +438,36 @@ describe("EapiClient", () => {
         data: [{ output: "" }, { errors: [startHint] }]
       }, "json");
       expect(caught).toMatchObject({ code: "json_output_unavailable" });
+    });
+  });
+
+  describe("json_output_unavailable classification", () => {
+    async function runAuto(command: string, code: number, message: string) {
+      const fetchMock = vi.fn(async () => ({
+        ok: true, status: 200, text: async () => "",
+        json: async () => ({ error: { code, message, data: [{ errors: ["Invalid input"] }] } })
+      }));
+      const client = new EapiClient(echoRpcTransport(new FetchEapiTransport(fetchMock)));
+      const error = await client.runShowCommands(buildConnection(), [command], "auto").catch((error_: unknown) => error_);
+      return { error, requests: fetchMock.mock.calls.length };
+    }
+
+    it.each([
+      "show ip route vrf JSON",
+      "show event-monitor sqlite SELECT 'a' failed: json' FROM route"
+    ])("does not take the word from the command that EOS repeats (%s)", async (command) => {
+      const { error, requests } = await runAuto(command, 1002, `CLI command 1 of 1 '${command}' failed: invalid command`);
+      expect(error).toMatchObject({ code: "eapi_json_rpc_error", message: expect.stringContaining(`'${command}' failed: invalid command`) });
+      expect(requests).toBe(1);
+    });
+
+    it.each([
+      [1003, "unconverted command"],
+      [1002, "cannot convert to JSON"]
+    ])("still retries as text when the reason says so (%i %s)", async (code, reason) => {
+      const { error, requests } = await runAuto("show json", code, `CLI command 1 of 1 'show json' failed: ${reason}`);
+      expect(error).toMatchObject({ code: "json_output_unavailable" });
+      expect(requests).toBe(2);
     });
   });
 
