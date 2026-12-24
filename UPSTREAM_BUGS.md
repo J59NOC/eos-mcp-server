@@ -102,7 +102,7 @@ Opening a pull request upstream needs a contributor license agreement with Arist
 ## 9. The code and guidance of a failed call never reach the MCP client
 
 - **Fix branch:** `fix/request-error-details`
-- **Upstream issue:** not filed
+- **Upstream issue:** [#63](https://github.com/aristanetworks/eos-mcp-server/issues/63)
 - **Severity:** medium. It affects every tool that can fail as a whole. Per-device failures are not affected.
 - **Where:** `startMcpServer` in `src/mcp/createServer.ts`.
 - **Cause:** tool handlers throw `AppError`, and the MCP SDK builds the error result from the message alone. `code` and `details.guidance` are lost.
@@ -115,7 +115,7 @@ Opening a pull request upstream needs a contributor license agreement with Arist
 ## 10. A `!vault` value is sent to the device as the literal password
 
 - **Fix branch:** `fix/unresolved-yaml-tags`
-- **Upstream issue:** not filed
+- **Upstream issue:** [#62](https://github.com/aristanetworks/eos-mcp-server/issues/62)
 - **Severity:** medium. `validate-inventory` reports the inventory as valid, then every login sends the encrypted text as the password and fails.
 - **Where:** `parseInventoryDocument` in `src/inventory/parse.ts`; the same call is in `src/config/loadConfig.ts`.
 - **Cause:** the YAML parser only warns about a tag it does not know and keeps the raw text. The warnings are never read. Any unknown tag (`!vault-encrypted`, `!env`) and any connection variable is affected.
@@ -130,7 +130,7 @@ Opening a pull request upstream needs a contributor license agreement with Arist
 ## 11. The password is printed when `ansible_password` has the wrong type
 
 - **Fix branch:** `fix/password-in-type-error`
-- **Upstream issue:** not filed
+- **Upstream issue:** [#61](https://github.com/aristanetworks/eos-mcp-server/issues/61)
 - **Severity:** medium. The message goes to stderr, which MCP clients write to log files, and to the output of `validate-inventory`, which often runs in CI.
 - **Where:** `addTypeError` in `src/inventory/varValidation.ts`.
 - **Cause:** the error for a wrong type includes the value of every variable, and `ansible_password` is no exception.
@@ -142,7 +142,7 @@ Opening a pull request upstream needs a contributor license agreement with Arist
 ## 12. A YAML syntax error prints the password on or next to that line
 
 - **Fix branch:** `fix/yaml-error-source-text`
-- **Upstream issue:** not filed
+- **Upstream issue:** [#61](https://github.com/aristanetworks/eos-mcp-server/issues/61)
 - **Severity:** medium, for the same reason as item 11. It is easier to hit: special characters in a password are a common reason for the syntax error.
 - **Where:** `parseInventoryDocument` in `src/inventory/parse.ts`.
 - **Cause:** with `prettyErrors`, the parser adds the line it fails on to its message, and the line above when the error is at the start of a line. Some messages also repeat a token or the name of an alias.
